@@ -19,7 +19,7 @@ import {
 } from '../game/retention';
 import { BOOSTER_MAP, BoosterId, BoosterMatchPayout } from '../game/boosters';
 import { PLAYABLE_CHARACTERS, CharacterId } from '../game/characters';
-import { BUILDER_CHAPTER_BADGE, BUILDER_UNLOCK_PURPLE_SHARDS } from '../game/customCharacters';
+import { BUILDER_CHAPTER_BADGE, BUILDER_UNLOCK_PURPLE_SHARDS, HIDE_BUILD_MODE } from '../game/customCharacters';
 import { soundFx } from '../game/soundEffects';
 import { isSummerWindActive, getSummerWindMatchHeadline } from '../game/summerWindEvent';
 import { getLegoUniverseMatchHeadline, isLegoUniverseLive } from '../game/legoUniverseEvent';
@@ -503,7 +503,7 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
                     </span>
                   )}
                 </div>
-                {onOpenBuilder && (!builderUnlocked ? totalPurpleShards >= BUILDER_UNLOCK_PURPLE_SHARDS : true) && (
+                {!HIDE_BUILD_MODE && onOpenBuilder && (!builderUnlocked ? totalPurpleShards >= BUILDER_UNLOCK_PURPLE_SHARDS : true) && (
                   <button
                     type="button"
                     onClick={onOpenBuilder}
@@ -1194,7 +1194,7 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
                     </span>
                   )}
                 </div>
-                {onOpenBuilder && (!builderUnlocked ? totalPurpleShards >= BUILDER_UNLOCK_PURPLE_SHARDS : true) && (
+                {!HIDE_BUILD_MODE && onOpenBuilder && (!builderUnlocked ? totalPurpleShards >= BUILDER_UNLOCK_PURPLE_SHARDS : true) && (
                   <button
                     type="button"
                     onClick={onOpenBuilder}

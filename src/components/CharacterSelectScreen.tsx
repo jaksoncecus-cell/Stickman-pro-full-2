@@ -26,6 +26,7 @@ import { getFighterTheme } from './fighterTheme';
 import {
   AnyFighterId,
   CustomCharacterBuild,
+  HIDE_BUILD_MODE,
   isCustomCharacterId,
   resolveCustomCharacterConfig,
 } from '../game/customCharacters';
@@ -2188,7 +2189,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
               ))}
             </div>
           )}
-          {onOpenBuilder && (
+          {!HIDE_BUILD_MODE && onOpenBuilder && (
             <button
               type="button"
               data-testid="btn-charselect-open-builder"
@@ -2296,7 +2297,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
             <div className="rounded-xl border border-purple-400/45 bg-purple-950/25 p-2 shrink-0">
               <div className="flex items-center justify-between text-[10px] font-num font-black uppercase tracking-wider text-purple-200 mb-1.5 px-1">
                 <span>MY CUSTOM FIGHTERS ({customBuilds.length})</span>
-                {onOpenBuilder && (
+                {!HIDE_BUILD_MODE && onOpenBuilder && (
                   <button
                     type="button"
                     onClick={onOpenBuilder}
@@ -2907,7 +2908,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
               ))}
             </div>
           )}
-          {onOpenBuilder && (
+          {!HIDE_BUILD_MODE && onOpenBuilder && (
             <button
               type="button"
               data-testid="btn-charselect-open-builder"
@@ -3045,7 +3046,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
             <div className="rounded-xl border-2 border-purple-400/55 bg-purple-950/35 p-2 shrink-0">
               <div className="flex items-center justify-between text-[10px] font-num font-black uppercase tracking-wider text-purple-200 mb-1.5 px-1">
                 <span>MY CUSTOM FIGHTERS ({customBuilds.length})</span>
-                {onOpenBuilder && (
+                {!HIDE_BUILD_MODE && onOpenBuilder && (
                   <button
                     type="button"
                     onClick={onOpenBuilder}

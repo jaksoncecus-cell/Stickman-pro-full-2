@@ -26,6 +26,10 @@ export const MAX_CUSTOM_SLOTS = 4;
 export const BUILDER_CHAPTER_ID = 'summer_wind_ch1';
 export const BUILDER_CHAPTER_BADGE = 'CHAPTER 1 EXCLUSIVE · SUMMER WIND';
 export const BUILDER_UNLOCK_PURPLE_SHARDS = 160;
+/** Feature flag: cleanly hide all Build Mode UI entry points without removing code or data */
+export const HIDE_BUILD_MODE = true;
+export const BUILD_MODE_VISIBLE = !HIDE_BUILD_MODE;
+
 
 export const STARTER_BLUEPRINT_IDS: CharacterId[] = [
   'white',

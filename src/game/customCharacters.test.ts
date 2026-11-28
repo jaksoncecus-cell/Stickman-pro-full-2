@@ -8,6 +8,7 @@ import {
   ALL_ULTIMATE_CATALOG,
   ALL_UPPERCUT_CATALOG,
   applyShardRewards,
+  BUILD_MODE_VISIBLE,
   BUILDER_CHAPTER_BADGE,
   BUILDER_UNLOCK_PURPLE_SHARDS,
   calculateMatchShardRewards,
@@ -20,6 +21,7 @@ import {
   createDefaultShardWallet,
   getBlueprintCraftCost,
   getNextSlotUnlockCost,
+  HIDE_BUILD_MODE,
   isBlueprintUnlocked,
   M1_VISUAL_STYLES,
   pickCustomBuildForAi,
@@ -234,3 +236,18 @@ test('Flesh builds, direct part placements, and live stat increases/decreases co
   assert.equal(wallet.builds[0].partPlacements.arms.offsetX, 8);
   assert.equal(wallet.builds[0].partPlacements.arms.angleDeg, 18);
 });
+
+test('Build mode is swiftly hidden via visibility toggle while preserving all custom character code & data', () => {
+  assert.equal(HIDE_BUILD_MODE, true);
+  assert.equal(BUILD_MODE_VISIBLE, false);
+  // Verify underlying custom character builder systems remain completely functional
+  const wallet = createDefaultShardWallet();
+  assert.equal(wallet.purpleShards, 0);
+  assert.equal(wallet.builderUnlocked, false);
+  const fundedWallet = { ...wallet, purpleShards: BUILDER_UNLOCK_PURPLE_SHARDS };
+  assert.equal(canUnlockBuilder(fundedWallet), true);
+  const unlockRes = unlockBuilderWithPurpleShards(fundedWallet);
+  assert.equal(unlockRes.unlocked, true);
+  assert.equal(unlockRes.wallet.builderUnlocked, true);
+});
+

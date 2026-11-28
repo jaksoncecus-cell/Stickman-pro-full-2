@@ -178,6 +178,7 @@ import {
   craftBlueprintPiece,
   upsertCustomBuild,
   markBuilderTutorialCompleted,
+  HIDE_BUILD_MODE,
 } from './game/customCharacters';
 import { drawCustomFighterCanvas } from './game/customCharacterRenderer';
 import { CharacterBuilderScreen } from './components/CharacterBuilderScreen';
@@ -1021,6 +1022,12 @@ export default function App() {
   const [matchCharacterId, setMatchCharacterId] = useState<AnyFighterId>(() => selectedCharacterId);
   const matchCharacterIdRef = useRef<AnyFighterId>(matchCharacterId);
   matchCharacterIdRef.current = matchCharacterId;
+
+  useEffect(() => {
+    if (HIDE_BUILD_MODE && screen === 'character_builder') {
+      setScreen('home');
+    }
+  }, [screen]);
 
   const getFighterConfigForId = useCallback((fighterId: AnyFighterId) => {
     if (isCustomCharacterId(fighterId)) {
@@ -38305,7 +38312,7 @@ export default function App() {
           profile={profile}
           selectedCharacterId={selectedCharacterId}
           shardWallet={shardWallet}
-          onOpenCharacterBuilder={() => setScreen('character_builder')}
+          onOpenCharacterBuilder={!HIDE_BUILD_MODE ? () => setScreen('character_builder') : undefined}
           rightDeadZonePx={rightDeadZonePx}
           isNarrowSafeArea={isNarrowSafeArea}
           isFullscreen={isFullscreen}
@@ -38365,7 +38372,7 @@ export default function App() {
         />
       )}
 
-      {!isLoading && screen === 'character_builder' && (
+      {!isLoading && !HIDE_BUILD_MODE && screen === 'character_builder' && (
         <CharacterBuilderScreen
           wallet={shardWallet}
           userCoins={profile.coins}
@@ -38450,7 +38457,7 @@ export default function App() {
           initialCharacterId={pendingMatch?.type === 'training' ? matchCharacterId : selectedCharacterId}
           selectedGalaxySkin={galaxySkin}
           customBuilds={shardWallet.builds}
-          onOpenBuilder={() => setScreen('character_builder')}
+          onOpenBuilder={!HIDE_BUILD_MODE ? () => setScreen('character_builder') : undefined}
           matchType={pendingMatch?.type || 'ranked'}
           selectedMapId={pendingMatch?.mapId ?? activeMapId}
           onTrainingMapChange={(nextMapId) => {
@@ -39514,10 +39521,10 @@ export default function App() {
             totalPurpleShards={shardWallet.purpleShards}
             totalDiamondShards={shardWallet.diamondShards}
             builderUnlocked={shardWallet.builderUnlocked}
-            onOpenBuilder={() => {
+            onOpenBuilder={!HIDE_BUILD_MODE ? () => {
               setShowPostMatch(false);
               setScreen('character_builder');
-            }}
+            } : undefined}
             piggyCoinsAdded={postMatchResult.piggyCoinsAdded}
             piggyShardsAdded={postMatchResult.piggyShardsAdded}
             scratchTicketsEarned={postMatchResult.scratchTicketsEarned}

@@ -73,6 +73,7 @@ import beachDudeCrestArt from '../assets/images/beach_dude_crest_1795811318172.j
 import {
   AnyFighterId,
   BUILDER_UNLOCK_PURPLE_SHARDS,
+  HIDE_BUILD_MODE,
   ShardWallet,
   computeCustomFighterMaxHp,
   isCustomCharacterId,
@@ -422,7 +423,7 @@ export const Homepage: React.FC<HomepageProps> = ({
                 )}
               </button>
             )}
-            {onOpenCharacterBuilder && (
+            {!HIDE_BUILD_MODE && onOpenCharacterBuilder && (
               <button
                 type="button"
                 data-testid="btn-open-character-builder"
@@ -1374,7 +1375,7 @@ export const Homepage: React.FC<HomepageProps> = ({
                   )}
                 </motion.button>
               )}
-              {onOpenCharacterBuilder && (
+              {!HIDE_BUILD_MODE && onOpenCharacterBuilder && (
                 <motion.button
                   whileHover={{ y: -2, scale: 1.03 }}
                   whileTap={{ scale: 0.96 }}
