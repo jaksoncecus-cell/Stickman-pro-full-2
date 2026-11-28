@@ -2261,9 +2261,12 @@ export function getUnlockedCharacters(): string[] {
   return [...FREE_CHARACTER_IDS];
 }
 
-export function getSavedCharacter(): CharacterId {
+export function getSavedCharacter(): CharacterId | `custom_${1 | 2 | 3 | 4}` {
   try {
     const saved = localStorage.getItem(SELECTED_CHAR_KEY);
+    if (saved && /^custom_[1-4]$/.test(saved)) {
+      return saved as `custom_${1 | 2 | 3 | 4}`;
+    }
     const unlocked = getUnlockedCharacters();
     if (saved && saved in PLAYABLE_CHARACTERS && unlocked.includes(saved)) {
       return saved as CharacterId;
@@ -2272,7 +2275,7 @@ export function getSavedCharacter(): CharacterId {
   return 'white';
 }
 
-export function saveSelectedCharacter(charId: CharacterId): void {
+export function saveSelectedCharacter(charId: string): void {
   try {
     localStorage.setItem(SELECTED_CHAR_KEY, charId);
   } catch {}

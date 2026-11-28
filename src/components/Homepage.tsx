@@ -13,6 +13,7 @@ import {
   Crown,
   ExternalLink,
   Flame,
+  Gem,
   Gift,
   Heart,
   Lock,
@@ -29,6 +30,7 @@ import {
   Unlock,
   Volume2,
   VolumeX,
+  Wand2,
   Waves,
   X,
   Zap,
@@ -65,10 +67,20 @@ import { SummerWindBackdrop } from './SummerWindBackdrop';
 import { DopamineBurst } from './DopamineBurst';
 import { BrandEmblemSvg } from './BrandEmblemSvg';
 import beachDudeCrestArt from '../assets/images/beach_dude_crest_1795811318172.jpg';
+import {
+  AnyFighterId,
+  BUILDER_UNLOCK_PURPLE_SHARDS,
+  ShardWallet,
+  computeCustomFighterMaxHp,
+  isCustomCharacterId,
+  resolveCustomCharacterConfig,
+} from '../game/customCharacters';
 
 interface HomepageProps {
   profile: PlayerProfile;
-  selectedCharacterId?: CharacterId;
+  selectedCharacterId?: AnyFighterId;
+  shardWallet?: ShardWallet;
+  onOpenCharacterBuilder?: () => void;
   onOpenCharacterSelect?: () => void;
   onStartRanked: () => void;
   onStartQuickMatch: (difficulty: DifficultyMode) => void;
@@ -97,6 +109,8 @@ interface HomepageProps {
 export const Homepage: React.FC<HomepageProps> = ({
   profile,
   selectedCharacterId = 'white',
+  shardWallet,
+  onOpenCharacterBuilder,
   onOpenCharacterSelect,
   onStartRanked,
   onStartQuickMatch,
@@ -139,8 +153,21 @@ export const Homepage: React.FC<HomepageProps> = ({
   const currentRank = getCurrentRank(profile.xp);
   const nextRank = getNextRank(currentRank.id);
   const progress = calculateRankProgress(profile.xp, currentRank, nextRank);
-  const char = PLAYABLE_CHARACTERS[selectedCharacterId] || PLAYABLE_CHARACTERS.white;
-  const charTheme = getFighterTheme(char);
+  const activeCustomBuild =
+    shardWallet && isCustomCharacterId(selectedCharacterId)
+      ? shardWallet.builds.find((b) => b.id === selectedCharacterId)
+      : undefined;
+  const resolvedCustomChar = activeCustomBuild ? resolveCustomCharacterConfig(activeCustomBuild) : null;
+  const char =
+    resolvedCustomChar ||
+    PLAYABLE_CHARACTERS[selectedCharacterId as CharacterId] ||
+    PLAYABLE_CHARACTERS.white;
+  const charTheme = getFighterTheme(char as unknown as import('../game/characters').CharacterConfig);
+  const charMaxHp = activeCustomBuild ? computeCustomFighterMaxHp(activeCustomBuild) : computeFighterMaxHp(char.id);
+  const purpleShards = shardWallet?.purpleShards ?? 0;
+  const diamondShards = shardWallet?.diamondShards ?? 0;
+  const builderUnlocked = shardWallet?.builderUnlocked ?? false;
+  const builderReady = !builderUnlocked && purpleShards >= BUILDER_UNLOCK_PURPLE_SHARDS;
   const equippedTitle = retention ? getEquippedTitle(retention) : null;
   const heatInfo = getStreakHeatInfo(profile.winStreak);
   const masteryInfo = getFighterMasteryProgress(retention?.fighterMasteryXp?.[char.id] || 0);
@@ -274,6 +301,33 @@ export const Homepage: React.FC<HomepageProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
+            {onOpenCharacterBuilder && (
+              <button
+                type="button"
+                data-testid="btn-open-character-builder"
+                onClick={() => {
+                  soundFx.playUiClick();
+                  onOpenCharacterBuilder();
+                }}
+                className={`px-2.5 h-9 arcade-chamfer-sm border flex items-center justify-center gap-1.5 font-num font-bold text-[11px] transition-colors cursor-pointer ${
+                  builderReady
+                    ? 'bg-gradient-to-r from-purple-500/40 to-amber-400/35 border-amber-300 text-white shadow-md'
+                    : builderUnlocked
+                    ? 'bg-purple-950/85 border-purple-400/75 text-purple-100 hover:border-amber-300'
+                    : 'bg-slate-900/90 border-purple-400/50 text-purple-200 hover:border-purple-300'
+                }`}
+                title="Chapter 1 Exclusive: Build Flesh Fighters with Purple & Diamond Shards"
+              >
+                <Wand2 className="w-3.5 h-3.5 text-purple-300" />
+                <span>BUILD</span>
+                <span className="px-1 py-0.5 bg-amber-400/20 text-amber-200 font-black text-[8px] leading-none">
+                  CH.1
+                </span>
+                <span className="px-1 py-0.5 bg-purple-400/25 text-purple-100 font-black text-[9px] leading-none tabular-nums">
+                  {builderUnlocked ? 'OPEN' : builderReady ? 'READY!' : `${purpleShards}/${BUILDER_UNLOCK_PURPLE_SHARDS}`}
+                </span>
+              </button>
+            )}
             {onOpenCrates && (
               <button
                 type="button"
@@ -451,6 +505,14 @@ export const Homepage: React.FC<HomepageProps> = ({
               </div>
             </div>
           )}
+
+          <div className="flex items-center gap-1.5 bg-[#111623] border border-purple-400/40 arcade-chamfer-sm px-2.5 py-1.5 font-num" title="Purple & Diamond Shards for Fighter Builder">
+            <Sparkles className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+            <span className="text-xs font-black text-purple-200 tabular-nums">{purpleShards}</span>
+            <span className="text-slate-600">·</span>
+            <Gem className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+            <span className="text-xs font-black text-sky-200 tabular-nums">{diamondShards}</span>
+          </div>
 
           <div className="relative flex items-center gap-2 bg-[#111623] border border-yellow-500/35 arcade-chamfer-sm px-3 py-1.5">
             <Coins className="w-4 h-4 text-yellow-400 shrink-0" />
@@ -731,7 +793,7 @@ export const Homepage: React.FC<HomepageProps> = ({
               <span className="text-slate-400 flex items-center gap-1.5">
                 <Heart className="w-3.5 h-3.5 text-emerald-400" /> Base Health
               </span>
-              <span className="text-emerald-300 font-bold">{computeFighterMaxHp(char.id)} HP</span>
+              <span className="text-emerald-300 font-bold">{charMaxHp} HP</span>
             </div>
             <div className="flex items-center justify-between font-num">
               <span className="text-slate-400 flex items-center gap-1.5">
@@ -1150,6 +1212,35 @@ export const Homepage: React.FC<HomepageProps> = ({
           <BrandEmblemSvg compact={isNarrowSafeArea} />
 
           <div className="flex items-center gap-1 flex-wrap">
+            {onOpenCharacterBuilder && (
+              <motion.button
+                whileHover={{ y: -2, scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
+                type="button"
+                data-testid="btn-open-character-builder"
+                onClick={() => {
+                  soundFx.playUiClick();
+                  onOpenCharacterBuilder();
+                }}
+                className={`px-2.5 h-9 rounded-xl border flex items-center justify-center gap-1.5 font-num font-bold text-[11px] transition-colors cursor-pointer ${
+                  builderReady
+                    ? 'bg-gradient-to-r from-purple-500/45 to-amber-400/40 border-amber-300 text-white shadow-[0_0_16px_rgba(168,85,247,0.45)]'
+                    : builderUnlocked
+                    ? 'bg-purple-950/85 border-purple-300/70 text-purple-100 hover:border-amber-300'
+                    : 'bg-[#05263d]/85 border-purple-300/45 text-purple-100 hover:border-purple-200'
+                }`}
+                title="Chapter 1 Exclusive: Build Flesh Fighters with Purple & Diamond Shards"
+              >
+                <Wand2 className="w-3.5 h-3.5 text-purple-300" />
+                <span>BUILD</span>
+                <span className="px-1 py-0.5 rounded bg-amber-400/20 text-amber-200 font-black text-[8px] leading-none">
+                  CH.1
+                </span>
+                <span className="px-1.5 py-0.5 rounded font-black text-[9px] leading-none tabular-nums bg-purple-400/25 text-purple-100">
+                  {builderUnlocked ? 'OPEN' : builderReady ? 'READY!' : `${purpleShards}/${BUILDER_UNLOCK_PURPLE_SHARDS}`}
+                </span>
+              </motion.button>
+            )}
             {onOpenCrates && (
               <motion.button
                 whileHover={{ y: -2, scale: 1.03 }}
@@ -1335,6 +1426,14 @@ export const Homepage: React.FC<HomepageProps> = ({
               </div>
             </div>
           )}
+
+          <div className="flex items-center gap-1.5 bg-[#042136]/95 border border-purple-300/45 rounded-xl px-2.5 py-1.5 font-num" title="Purple & Diamond Shards">
+            <Sparkles className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+            <span className="text-xs font-black text-purple-100 tabular-nums">{purpleShards}</span>
+            <span className="text-cyan-400/40">·</span>
+            <Gem className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+            <span className="text-xs font-black text-sky-100 tabular-nums">{diamondShards}</span>
+          </div>
 
           <div className="relative flex items-center gap-2 bg-[#042136]/95 border border-amber-300/50 rounded-xl px-3 py-1.5 shadow-[0_0_18px_rgba(251,191,36,0.2)]">
             <DopamineBurst triggerKey={coinBurstKey} particleCount={16} radius={64} accent="gold" />
@@ -1663,7 +1762,7 @@ export const Homepage: React.FC<HomepageProps> = ({
                 <span className="text-cyan-200/85 flex items-center gap-1.5">
                   <Heart className="w-3.5 h-3.5 text-emerald-300" /> Base Health
                 </span>
-                <span className="text-emerald-200 font-bold">{computeFighterMaxHp(char.id)} HP</span>
+                <span className="text-emerald-200 font-bold">{charMaxHp} HP</span>
               </div>
               <div className="flex items-center justify-between font-num">
                 <span className="text-cyan-200/85 flex items-center gap-1.5">

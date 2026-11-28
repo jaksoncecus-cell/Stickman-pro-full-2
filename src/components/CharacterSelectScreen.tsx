@@ -16,11 +16,19 @@ import {
   Sun,
   Swords,
   Unlock,
+  Wand2,
   Waves,
   X,
   Zap,
 } from 'lucide-react';
 import { getFighterTheme } from './fighterTheme';
+import {
+  AnyFighterId,
+  CustomCharacterBuild,
+  isCustomCharacterId,
+  resolveCustomCharacterConfig,
+} from '../game/customCharacters';
+import { drawCustomFighterCanvas } from '../game/customCharacterRenderer';
 import { soundFx } from '../game/soundEffects';
 import { getFighterMasteryProgress } from '../game/retention';
 import {
@@ -128,7 +136,9 @@ import { DopamineBurst } from './DopamineBurst';
 import { Dragon2SvgPreview } from './Dragon2SvgPreview';
 
 interface CharacterSelectScreenProps {
-  initialCharacterId: CharacterId;
+  initialCharacterId: AnyFighterId;
+  customBuilds?: CustomCharacterBuild[];
+  onOpenBuilder?: () => void;
   matchType: 'ranked' | 'quick' | 'training';
   selectedMapId?: ArenaMapId;
   onTrainingMapChange?: (mapId: ArenaMapId) => void;
@@ -140,7 +150,7 @@ interface CharacterSelectScreenProps {
   selectedGalaxySkin?: GalaxySkinId;
   onGalaxySkinChange?: (skin: GalaxySkinId) => void;
   onCoinsChange?: (newCoins: number) => void;
-  onConfirm: (characterId: CharacterId) => void;
+  onConfirm: (characterId: AnyFighterId) => void;
   onBack: () => void;
   onOpenSettings?: () => void;
   rightDeadZonePx?: number;
@@ -159,6 +169,8 @@ const CATEGORIES: { id: CharacterCategory; label: string; desc: string }[] = [
 
 export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
   initialCharacterId,
+  customBuilds = [],
+  onOpenBuilder,
   matchType,
   selectedMapId = 'classic',
   onTrainingMapChange,
@@ -179,7 +191,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
   onToggleFullscreen,
   isInIframe = false,
 }) => {
-  const [selectedId, setSelectedId] = useState<CharacterId>(initialCharacterId);
+  const [selectedId, setSelectedId] = useState<AnyFighterId>(initialCharacterId);
   const [activeCategory, setActiveCategory] = useState<CharacterCategory>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [unlockNotice, setUnlockNotice] = useState<string | null>(null);
@@ -206,7 +218,12 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const selectedChar: CharacterConfig = PLAYABLE_CHARACTERS[selectedId] || PLAYABLE_CHARACTERS.white;
+  const selectedCustomBuild = isCustomCharacterId(selectedId)
+    ? customBuilds.find((b) => b.id === selectedId) || null
+    : null;
+  const selectedChar: CharacterConfig = selectedCustomBuild
+    ? (resolveCustomCharacterConfig(selectedCustomBuild) as unknown as CharacterConfig)
+    : PLAYABLE_CHARACTERS[selectedId as CharacterId] || PLAYABLE_CHARACTERS.white;
 
   useEffect(() => {
     setCurrentCoins(userCoins);
@@ -365,6 +382,33 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
       const podiumRx = selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 84 : selectedChar.id === 'titan' || selectedChar.id === 'warrior2' ? 76 : selectedChar.id === 'galaxyman' ? 74 : selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'beachdude' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'monkeyking2' ? 72 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 70 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 68 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 64 : 58;
       ctx.ellipse(centerX, centerY + podiumShift, podiumRx, selectedChar.id === 'monkeyking2' ? 11 : (selectedChar.id === 'titan' || selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' || selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'beachdude' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'warrior2') ? 18 : 15, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      if (selectedCustomBuild) {
+        const cycle = frame % 160;
+        const previewState = cycle >= 60 && cycle < 96 ? 'attack' : cycle >= 110 && cycle < 138 ? 'uppercut' : 'idle';
+        const swing = previewState === 'attack' ? Math.sin(cycle * 0.45) * 32 : 0;
+        ctx.save();
+        ctx.translate(centerX, centerY + 58 - 58 * selectedCustomBuild.scaleMultiplier);
+        ctx.scale(0.88 * selectedCustomBuild.scaleMultiplier, 0.88 * selectedCustomBuild.scaleMultiplier);
+        drawCustomFighterCanvas(
+          ctx,
+          selectedCustomBuild,
+          frame,
+          previewState,
+          {
+            head: Math.sin(frame * 0.08) * 2,
+            body: previewState === 'attack' ? 14 : Math.sin(frame * 0.08) * 2 + 4,
+            lArm: [-35, -80],
+            rArm: previewState === 'attack' ? [85 + swing, -8] : previewState === 'uppercut' ? [142, -14] : [30, -86],
+            lLeg: [-20, 15],
+            rLeg: [24, 10],
+          },
+          false
+        );
+        ctx.restore();
+        animId = requestAnimationFrame(render);
+        return;
+      }
 
       if (selectedChar.id === 'beachdude') {
         const cycle = frame % 210;
@@ -1889,11 +1933,11 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
 
     render();
     return () => cancelAnimationFrame(animId);
-  }, [selectedChar, galaxySkin]);
+  }, [selectedChar, selectedCustomBuild, galaxySkin]);
 
-  const isSelectedUnlocked = unlockedList.includes(selectedChar.id) || selectedChar.isFree;
+  const isSelectedUnlocked = Boolean(selectedCustomBuild) || unlockedList.includes(selectedChar.id) || selectedChar.isFree;
   const isTrainingMode = matchType === 'training';
-  const selectedRemainingTrials = getRemainingTrainingTrials(selectedChar.id, trainingTrialsUsed);
+  const selectedRemainingTrials = selectedCustomBuild ? 0 : getRemainingTrainingTrials(selectedChar.id as CharacterId, trainingTrialsUsed);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -2084,6 +2128,20 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
               ))}
             </div>
           )}
+          {onOpenBuilder && (
+            <button
+              type="button"
+              data-testid="btn-charselect-open-builder"
+              onClick={() => {
+                soundFx.playUiClick();
+                onOpenBuilder();
+              }}
+              className="px-3 py-1.5 arcade-chamfer-sm bg-purple-950/90 hover:bg-purple-800 border border-purple-400/60 text-purple-200 font-display font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors flex items-center gap-1.5"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>BUILD FIGHTER</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handlePickRandom}
@@ -2173,6 +2231,56 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
               SELECT CHAMPION
             </span>
           </div>
+
+          {customBuilds.length > 0 && (
+            <div className="rounded-xl border border-purple-400/45 bg-purple-950/25 p-2 shrink-0">
+              <div className="flex items-center justify-between text-[10px] font-num font-black uppercase tracking-wider text-purple-200 mb-1.5 px-1">
+                <span>MY CUSTOM FIGHTERS ({customBuilds.length})</span>
+                {onOpenBuilder && (
+                  <button
+                    type="button"
+                    onClick={onOpenBuilder}
+                    className="text-amber-300 hover:underline cursor-pointer"
+                  >
+                    EDIT IN BUILDER →
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {customBuilds.map((cb) => {
+                  const active = selectedId === cb.id;
+                  return (
+                    <button
+                      key={cb.id}
+                      type="button"
+                      data-testid={`select-custom-${cb.id}`}
+                      onClick={() => {
+                        soundFx.playUiClick();
+                        setSelectedId(cb.id);
+                      }}
+                      className={`text-left p-2 arcade-chamfer-sm border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-purple-900/75 border-white shadow-md'
+                          : 'bg-[#090c14]/95 border-purple-400/35 hover:border-purple-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[9px] font-num font-black text-purple-300">
+                          SLOT #{cb.slotIndex}
+                        </span>
+                        <span className="text-[8px] font-num font-black px-1 bg-purple-400 text-slate-950">
+                          CUSTOM
+                        </span>
+                      </div>
+                      <div className="font-display font-black text-xs text-white uppercase truncate mt-0.5">
+                        {cb.name}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {filteredList.length === 0 ? (
             <div className="flex-1 arcade-chamfer border border-dashed border-slate-800 bg-slate-950/70 p-8 flex flex-col items-center justify-center text-center gap-3">
@@ -2703,6 +2811,20 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
               ))}
             </div>
           )}
+          {onOpenBuilder && (
+            <button
+              type="button"
+              data-testid="btn-charselect-open-builder"
+              onClick={() => {
+                soundFx.playUiClick();
+                onOpenBuilder();
+              }}
+              className="px-3 py-1.5 rounded-xl bg-purple-950/90 hover:bg-purple-800 border border-purple-300/60 text-purple-100 font-display font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors flex items-center gap-1.5"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>BUILD FIGHTER</span>
+            </button>
+          )}
           <motion.button
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
@@ -2794,6 +2916,56 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
               SUMMER WIND · CH. 1
             </span>
           </div>
+
+          {customBuilds.length > 0 && (
+            <div className="rounded-xl border border-purple-300/45 bg-purple-950/30 p-2 shrink-0">
+              <div className="flex items-center justify-between text-[10px] font-num font-black uppercase tracking-wider text-purple-200 mb-1.5 px-1">
+                <span>MY CUSTOM FIGHTERS ({customBuilds.length})</span>
+                {onOpenBuilder && (
+                  <button
+                    type="button"
+                    onClick={onOpenBuilder}
+                    className="text-amber-300 hover:underline cursor-pointer"
+                  >
+                    EDIT IN BUILDER →
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {customBuilds.map((cb) => {
+                  const active = selectedId === cb.id;
+                  return (
+                    <button
+                      key={cb.id}
+                      type="button"
+                      data-testid={`select-custom-${cb.id}`}
+                      onClick={() => {
+                        soundFx.playUiClick();
+                        setSelectedId(cb.id);
+                      }}
+                      className={`text-left p-2 rounded-xl border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-purple-900/80 border-white shadow-md'
+                          : 'bg-[#042034]/95 border-purple-300/40 hover:border-purple-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[9px] font-num font-black text-purple-200">
+                          SLOT #{cb.slotIndex}
+                        </span>
+                        <span className="text-[8px] font-num font-black px-1 rounded bg-purple-300 text-slate-950">
+                          CUSTOM
+                        </span>
+                      </div>
+                      <div className="font-display font-black text-xs text-white uppercase truncate mt-0.5">
+                        {cb.name}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {filteredList.length === 0 ? (
             <div className="flex-1 rounded-2xl border border-dashed border-cyan-300/35 bg-[#041d30]/75 p-8 flex flex-col items-center justify-center text-center gap-3">

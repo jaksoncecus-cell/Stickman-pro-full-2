@@ -10,10 +10,18 @@ import { CHARACTER_LIST, CharacterId, PLAYABLE_CHARACTERS } from '../game/charac
 import { computeFighterMaxHp } from '../game/combatRules';
 import { getFighterTheme } from './fighterTheme';
 import { isSummerWindActive } from '../game/summerWindEvent';
+import {
+  AnyFighterId,
+  CustomCharacterBuild,
+  computeCustomFighterMaxHp,
+  isCustomCharacterId,
+  resolveCustomCharacterConfig,
+} from '../game/customCharacters';
 
 interface CharacterInfoModalProps {
   isOpen: boolean;
-  activeCharacterId?: CharacterId;
+  activeCharacterId?: AnyFighterId;
+  customBuilds?: CustomCharacterBuild[];
   onClose: () => void;
   rightDeadZonePx?: number;
 }
@@ -21,10 +29,11 @@ interface CharacterInfoModalProps {
 export const CharacterInfoModal: React.FC<CharacterInfoModalProps> = ({
   isOpen,
   activeCharacterId = 'white',
+  customBuilds = [],
   onClose,
   rightDeadZonePx = 0,
 }) => {
-  const [selectedTab, setSelectedTab] = useState<CharacterId>(activeCharacterId);
+  const [selectedTab, setSelectedTab] = useState<AnyFighterId>(activeCharacterId);
   const tabListRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -41,10 +50,16 @@ export const CharacterInfoModal: React.FC<CharacterInfoModalProps> = ({
     }
   }, [isOpen, selectedTab]);
 
-  const char = PLAYABLE_CHARACTERS[selectedTab] || PLAYABLE_CHARACTERS.white;
-  const theme = getFighterTheme(char);
+  const activeCustom = isCustomCharacterId(selectedTab)
+    ? customBuilds.find((b) => b.id === selectedTab)
+    : undefined;
+  const resolvedCustom = activeCustom ? resolveCustomCharacterConfig(activeCustom) : null;
+  const char = resolvedCustom || PLAYABLE_CHARACTERS[selectedTab as CharacterId] || PLAYABLE_CHARACTERS.white;
+  const theme = getFighterTheme(char as unknown as import('../game/characters').CharacterConfig);
   const isElemental = char.id === 'elemental';
   const isCrag = char.id === 'crag';
+  const charMaxHp = activeCustom ? computeCustomFighterMaxHp(activeCustom) : computeFighterMaxHp(char.id);
+  const evadeCount = resolvedCustom ? resolvedCustom.computedStats.evadeCharges : isCrag ? 2 : 3;
 
   const ultimates = [
     { key: 'C', num: 1, data: char.ultimates.ult1, color: '#fbbf24' },
@@ -173,7 +188,7 @@ export const CharacterInfoModal: React.FC<CharacterInfoModalProps> = ({
                   <Heart className="w-3 h-3 text-emerald-400" /> HEALTH
                 </div>
                 <div className="text-sm font-num font-black text-emerald-300 mt-0.5">
-                  {computeFighterMaxHp(char.id)} HP
+                  {charMaxHp} HP
                 </div>
               </div>
               <div className="bg-[#070910] arcade-chamfer-sm p-2.5 border border-slate-800 text-center">
@@ -189,7 +204,7 @@ export const CharacterInfoModal: React.FC<CharacterInfoModalProps> = ({
                   <Shield className="w-3 h-3 text-sky-400" /> EVADES
                 </div>
                 <div className="text-sm font-num font-black text-sky-300 mt-0.5">
-                  {isCrag ? '2 Charges' : '3 Charges'}
+                  {evadeCount} Charges
                 </div>
               </div>
             </div>
@@ -406,7 +421,7 @@ export const CharacterInfoModal: React.FC<CharacterInfoModalProps> = ({
                   <Heart className="w-3 h-3 text-emerald-300" /> HEALTH
                 </div>
                 <div className="text-sm font-num font-black text-emerald-300 mt-0.5">
-                  {computeFighterMaxHp(char.id)} HP
+                  {charMaxHp} HP
                 </div>
               </div>
               <div className="sw-sun-card rounded-xl p-2.5 text-center">
@@ -422,7 +437,7 @@ export const CharacterInfoModal: React.FC<CharacterInfoModalProps> = ({
                   <Shield className="w-3 h-3 text-cyan-300" /> EVADES
                 </div>
                 <div className="text-sm font-num font-black text-cyan-300 mt-0.5">
-                  {isCrag ? '2 Charges' : '3 Charges'}
+                  {evadeCount} Charges
                 </div>
               </div>
             </div>

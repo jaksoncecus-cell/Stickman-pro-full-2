@@ -3,6 +3,9 @@
  * for Stickman Pro Combat
  */
 
+import type { CustomCharacterBuild } from './customCharacters';
+import { pickCustomBuildForAi } from './customCharacters';
+
 export interface RankDefinition {
   id: number;
   name: string;
@@ -1077,9 +1080,12 @@ export function calculateRankProgress(xp: number, currentRank: RankDefinition, n
 
 export type RankedOpponent = ReturnType<typeof generateRandomOpponent>;
 
-export function generateRandomOpponent(playerRankId: number): {
+export function generateRandomOpponent(
+  playerRankId: number,
+  customBuilds: CustomCharacterBuild[] = []
+): {
   username: string;
-  character: CharacterArchetype & { playableId: BotPlayableCharacterId };
+  character: CharacterArchetype & { playableId: BotPlayableCharacterId; customBuild?: CustomCharacterBuild };
   difficulty: DifficultyMode;
   botRank: RankDefinition;
 } {
@@ -1105,6 +1111,27 @@ export function generateRandomOpponent(playerRankId: number): {
       : clampedRankId === 21
       ? 'absolute'
       : diffKeys[Math.ceil(clampedRankId / 2) - 1] || 'easy';
+
+  const pickedCustom = pickCustomBuildForAi(customBuilds);
+  if (pickedCustom) {
+    const botRankOffset = Math.floor(Math.random() * 5) - 2;
+    const botRankId = Math.max(1, Math.min(RANKS.length, playerRankId + botRankOffset));
+    const botRank = RANKS.find((r) => r.id === botRankId) || RANKS[0];
+    return {
+      username: randomUsername,
+      character: {
+        id: pickedCustom.id,
+        playableId: pickedCustom.m1SourceId as BotPlayableCharacterId,
+        customBuild: pickedCustom,
+        name: pickedCustom.name,
+        color: pickedCustom.primaryColor,
+        specialty: pickedCustom.description || 'Player-forged custom fighter in AI hands.',
+        title: `Custom Build · Slot #${pickedCustom.slotIndex}`,
+      },
+      difficulty,
+      botRank,
+    };
+  }
 
   // Pick character using difficulty-aware pool (God difficulty favors water & spammy kits; others uniform)
   const playableId: BotPlayableCharacterId = pickBotCharacterIdForDifficulty(difficulty);

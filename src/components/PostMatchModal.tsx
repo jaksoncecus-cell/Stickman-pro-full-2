@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Award, Box, Check, Coins, Flame, Home, RotateCcw, Shield, Sparkles, Sun, TrendingDown, Trophy, Unlock, Waves, Zap } from 'lucide-react';
+import { Award, Box, Check, Coins, Flame, Gem, Home, RotateCcw, Shield, Sparkles, Sun, TrendingDown, Trophy, Unlock, Wand2, Waves, Zap } from 'lucide-react';
 import { MatchRewardResult, RankDefinition, calculateRankProgress, getNextRank } from '../game/ranks';
 import {
   AchievementDefinition,
@@ -18,6 +18,8 @@ import {
   StyleRankInfo,
 } from '../game/retention';
 import { BOOSTER_MAP, BoosterId, BoosterMatchPayout } from '../game/boosters';
+import { PLAYABLE_CHARACTERS, CharacterId } from '../game/characters';
+import { BUILDER_CHAPTER_BADGE, BUILDER_UNLOCK_PURPLE_SHARDS } from '../game/customCharacters';
 import { soundFx } from '../game/soundEffects';
 import { isSummerWindActive, getSummerWindMatchHeadline } from '../game/summerWindEvent';
 import { DopamineBurst } from './DopamineBurst';
@@ -59,6 +61,13 @@ interface PostMatchModalProps {
   onPlayAgain: () => void;
   onReturnToMenu: () => void;
   onOpenWheel?: () => void;
+  purpleShardsEarned?: number;
+  diamondShardsEarned?: number;
+  blueprintDroppedId?: CharacterId;
+  totalPurpleShards?: number;
+  totalDiamondShards?: number;
+  builderUnlocked?: boolean;
+  onOpenBuilder?: () => void;
   rightDeadZonePx?: number;
 }
 
@@ -125,6 +134,13 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
   onPlayAgain,
   onReturnToMenu,
   onOpenWheel,
+  purpleShardsEarned = 0,
+  diamondShardsEarned = 0,
+  blueprintDroppedId,
+  totalPurpleShards = 0,
+  totalDiamondShards = 0,
+  builderUnlocked = false,
+  onOpenBuilder,
   rightDeadZonePx = 0,
 }) => {
   const cutsceneCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -440,6 +456,49 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
                 </div>
               </div>
             </div>
+
+            {(purpleShardsEarned > 0 || diamondShardsEarned > 0 || blueprintDroppedId) && (
+              <div
+                data-testid="postmatch-shards-earned"
+                className="mb-2.5 p-2.5 arcade-chamfer-sm bg-gradient-to-r from-purple-950/75 via-slate-900 to-sky-950/75 border border-purple-400/55 flex items-center justify-between gap-2 text-[11px] font-num"
+              >
+                <div className="flex items-center gap-3 flex-wrap">
+                  {purpleShardsEarned > 0 && (
+                    <span className="font-black text-purple-200 flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-purple-300" />
+                      +{purpleShardsEarned} PURPLE ({totalPurpleShards}
+                      {!builderUnlocked ? `/${BUILDER_UNLOCK_PURPLE_SHARDS}` : ''})
+                    </span>
+                  )}
+                  {diamondShardsEarned > 0 && (
+                    <span className="font-black text-sky-200 flex items-center gap-1">
+                      <Gem className="w-3.5 h-3.5 text-sky-300" />
+                      +{diamondShardsEarned} DIAMOND ({totalDiamondShards})
+                    </span>
+                  )}
+                  {blueprintDroppedId && (
+                    <span
+                      data-testid="postmatch-blueprint-drop"
+                      className="px-2 py-0.5 bg-amber-400/20 border border-amber-300/60 text-amber-200 font-black text-[10px] uppercase flex items-center gap-1"
+                      title={BUILDER_CHAPTER_BADGE}
+                    >
+                      <Unlock className="w-3 h-3 text-amber-300" />
+                      +PIECE: {PLAYABLE_CHARACTERS[blueprintDroppedId]?.name ?? blueprintDroppedId}
+                    </span>
+                  )}
+                </div>
+                {onOpenBuilder && (!builderUnlocked ? totalPurpleShards >= BUILDER_UNLOCK_PURPLE_SHARDS : true) && (
+                  <button
+                    type="button"
+                    onClick={onOpenBuilder}
+                    className="px-2.5 py-1 bg-purple-400 hover:bg-purple-300 text-slate-950 font-black uppercase text-[10px] cursor-pointer flex items-center gap-1 shrink-0"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>{builderUnlocked ? 'BUILDER (CH.1)' : 'UNLOCK FORGE'}</span>
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Animated Booster Overdrive Surge Breakdown */}
             {boosterPayout && boosterExtraCoins > 0 && (
@@ -1021,6 +1080,49 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
                 </div>
               </div>
             </div>
+
+            {(purpleShardsEarned > 0 || diamondShardsEarned > 0 || blueprintDroppedId) && (
+              <div
+                data-testid="postmatch-shards-earned"
+                className="mb-2.5 p-2.5 rounded-xl bg-gradient-to-r from-purple-950/75 via-[#041d30] to-sky-950/75 border border-purple-300/55 flex items-center justify-between gap-2 text-[11px] font-num"
+              >
+                <div className="flex items-center gap-3 flex-wrap">
+                  {purpleShardsEarned > 0 && (
+                    <span className="font-black text-purple-200 flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-purple-300" />
+                      +{purpleShardsEarned} PURPLE ({totalPurpleShards}
+                      {!builderUnlocked ? `/${BUILDER_UNLOCK_PURPLE_SHARDS}` : ''})
+                    </span>
+                  )}
+                  {diamondShardsEarned > 0 && (
+                    <span className="font-black text-sky-200 flex items-center gap-1">
+                      <Gem className="w-3.5 h-3.5 text-sky-300" />
+                      +{diamondShardsEarned} DIAMOND ({totalDiamondShards})
+                    </span>
+                  )}
+                  {blueprintDroppedId && (
+                    <span
+                      data-testid="postmatch-blueprint-drop"
+                      className="px-2 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 font-black text-[10px] uppercase flex items-center gap-1"
+                      title={BUILDER_CHAPTER_BADGE}
+                    >
+                      <Unlock className="w-3 h-3 text-amber-300" />
+                      +PIECE: {PLAYABLE_CHARACTERS[blueprintDroppedId]?.name ?? blueprintDroppedId}
+                    </span>
+                  )}
+                </div>
+                {onOpenBuilder && (!builderUnlocked ? totalPurpleShards >= BUILDER_UNLOCK_PURPLE_SHARDS : true) && (
+                  <button
+                    type="button"
+                    onClick={onOpenBuilder}
+                    className="px-2.5 py-1 rounded-lg bg-purple-300 hover:bg-purple-200 text-slate-950 font-black uppercase text-[10px] cursor-pointer flex items-center gap-1 shrink-0"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>{builderUnlocked ? 'BUILDER (CH.1)' : 'UNLOCK FORGE'}</span>
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Animated Booster Overdrive Surge Breakdown */}
             {boosterPayout && boosterExtraCoins > 0 && (

@@ -120,6 +120,7 @@ import {
 } from './game/ranks';
 import {
   CharacterId,
+  CharacterConfig,
   CHARACTER_LIST,
   PLAYABLE_CHARACTERS,
   getSavedCharacter,
@@ -132,6 +133,27 @@ import {
   isFullBodyGroundedCharacter,
 } from './game/characters';
 import { CharacterSelectScreen } from './components/CharacterSelectScreen';
+import {
+  AnyFighterId,
+  CustomCharacterBuild,
+  ShardWallet,
+  loadShardWallet,
+  resetShardWallet,
+  calculateMatchShardRewards,
+  applyShardRewards,
+  resolveCustomCharacterConfig,
+  computeCustomFighterMaxHp,
+  computeCustomBuildStats,
+  pickCustomBuildForAi,
+  isCustomCharacterId,
+  unlockBuilderWithPurpleShards,
+  unlockExtraCustomSlot,
+  craftBlueprintPiece,
+  upsertCustomBuild,
+  markBuilderTutorialCompleted,
+} from './game/customCharacters';
+import { drawCustomFighterCanvas } from './game/customCharacterRenderer';
+import { CharacterBuilderScreen } from './components/CharacterBuilderScreen';
 import {
   drawDragonHead,
   drawAscendingDragon,
@@ -930,13 +952,31 @@ interface Angles {
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [screen, setScreen] = useState<'home' | 'character_select' | 'match'>('home');
-  const [selectedCharacterId, setSelectedCharacterId] = useState<CharacterId>(() => getSavedCharacter());
-  const selectedCharacterIdRef = useRef<CharacterId>(selectedCharacterId);
+  const [shardWallet, setShardWallet] = useState<ShardWallet>(() => loadShardWallet());
+  const shardWalletRef = useRef<ShardWallet>(shardWallet);
+  shardWalletRef.current = shardWallet;
+
+  const [screen, setScreen] = useState<'home' | 'character_select' | 'character_builder' | 'match'>('home');
+  const [selectedCharacterId, setSelectedCharacterId] = useState<AnyFighterId>(() => {
+    const saved = getSavedCharacter() as AnyFighterId;
+    if (isCustomCharacterId(saved)) {
+      return loadShardWallet().builds.some((b) => b.id === saved) ? saved : 'white';
+    }
+    return saved;
+  });
+  const selectedCharacterIdRef = useRef<AnyFighterId>(selectedCharacterId);
   selectedCharacterIdRef.current = selectedCharacterId;
-  const [matchCharacterId, setMatchCharacterId] = useState<CharacterId>(() => getSavedCharacter());
-  const matchCharacterIdRef = useRef<CharacterId>(matchCharacterId);
+  const [matchCharacterId, setMatchCharacterId] = useState<AnyFighterId>(() => selectedCharacterId);
+  const matchCharacterIdRef = useRef<AnyFighterId>(matchCharacterId);
   matchCharacterIdRef.current = matchCharacterId;
+
+  const getFighterConfigForId = useCallback((fighterId: AnyFighterId) => {
+    if (isCustomCharacterId(fighterId)) {
+      const b = shardWalletRef.current.builds.find((x) => x.id === fighterId);
+      if (b) return resolveCustomCharacterConfig(b);
+    }
+    return PLAYABLE_CHARACTERS[fighterId as CharacterId] || PLAYABLE_CHARACTERS.white;
+  }, []);
 
   const [pendingMatch, setPendingMatch] = useState<{
     type: 'ranked' | 'quick' | 'training';
@@ -1181,7 +1221,7 @@ export default function App() {
 
   const [opponentInfo, setOpponentInfo] = useState<{
     username: string;
-    character: CharacterArchetype & { playableId?: CharacterId };
+    character: CharacterArchetype & { playableId?: CharacterId; customBuild?: CustomCharacterBuild };
     difficulty: DifficultyMode;
     botRank?: RankDefinition;
   }>({
@@ -1214,6 +1254,9 @@ export default function App() {
     usedCoinFever?: boolean;
     boosterPayout?: BoosterMatchPayout | null;
     earnedBooster?: { id: BoosterId; count: number } | null;
+    purpleShardsEarned?: number;
+    diamondShardsEarned?: number;
+    blueprintDroppedId?: CharacterId;
   }>({ won: false, rewards: null });
 
   const [retention, setRetention] = useState<RetentionState>(() => loadRetentionState());
@@ -2339,6 +2382,7 @@ export default function App() {
     name: string;
     isPlayer: boolean;
     characterId: CharacterId;
+    customBuild: CustomCharacterBuild | null = null;
     startX: number;
     pos: { x: number; y: number };
     vel: { x: number; y: number };
@@ -2497,7 +2541,7 @@ export default function App() {
     reset() {
       const { height } = dimensionsRef.current;
       this.pos.x = this.startX;
-      this.pos.y = this.characterId === 'superman' ? height - 188 : this.characterId === 'nova' ? height - 194 : height - 160;
+      this.pos.y = !this.customBuild && this.characterId === 'superman' ? height - 188 : !this.customBuild && this.characterId === 'nova' ? height - 194 : height - 160;
       this.vel = { x: 0, y: 0 };
       this.hp = this.maxHp || computeFighterMaxHp(this.characterId);
       this.isKO = false;
@@ -2548,7 +2592,9 @@ export default function App() {
       this.outerEarthCooldown = 0;
       this.aimbotSnapCooldown = 0;
       this.white2FlowChainCount = 0;
-      this.maxEvadeCharges = computeFighterMaxEvades(this.characterId);
+      this.maxEvadeCharges = this.customBuild
+        ? computeCustomBuildStats(this.customBuild).evadeCharges
+        : computeFighterMaxEvades(this.characterId);
       this.evadeCharges = this.maxEvadeCharges;
       this.evadeRechargeTimer = 0;
       this.aiHitstunFrames = 0;
@@ -2569,6 +2615,9 @@ export default function App() {
     update() {
       const { width, height } = dimensionsRef.current;
       this.animFrame += 1;
+      if (this.customBuild && (this.state === 'idle' || this.state === 'run') && this.characterId !== this.customBuild.m1SourceId) {
+        this.characterId = this.customBuild.m1SourceId;
+      }
       if (this.dashCooldown > 0) this.dashCooldown--;
       if (this.aiBreakoutLockout > 0) this.aiBreakoutLockout--;
       if (['hit_1', 'hit_2', 'hit_3', 'hit_launch', 'stunned', 'wall_slide', 'wall_slam'].includes(this.state)) {
@@ -4023,12 +4072,14 @@ export default function App() {
         this.state = 'idle';
         this.vel.x = 0;
       } else if (keys.left) {
-        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'beachdude' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
+        const baseRunSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'beachdude' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
+        const runSpeed = this.customBuild && !this.gumSwordActive ? computeCustomBuildStats(this.customBuild).moveSpeed : baseRunSpeed;
         this.vel.x = -runSpeed;
         this.dir = -1;
         this.state = 'run';
       } else if (keys.right) {
-        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'beachdude' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
+        const baseRunSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'beachdude' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
+        const runSpeed = this.customBuild && !this.gumSwordActive ? computeCustomBuildStats(this.customBuild).moveSpeed : baseRunSpeed;
         this.vel.x = runSpeed;
         this.dir = 1;
         this.state = 'run';
@@ -4597,7 +4648,12 @@ export default function App() {
       if (this.ultMeter >= 100) {
         if (Math.random() < aiProf.ultChance && absDist < aiProf.ultRange) {
           let ultType = Math.random() > 0.5 ? 'ultimate_1' : 'ultimate_2';
-          if (this.characterId === 'narutokurama') {
+          if (this.customBuild) {
+            const avail: string[] = ['ultimate_1', 'ultimate_2'];
+            if (this.customBuild.ult3Source) avail.push('ultimate_3');
+            if (this.customBuild.ult4Source) avail.push('ultimate_4');
+            ultType = avail[Math.floor(Math.random() * avail.length)];
+          } else if (this.characterId === 'narutokurama') {
             const idx = Math.min(8, Math.floor(Math.random() * 8) + 1);
             ultType = `ultimate_${idx}`;
           } else if (this.characterId === 'gungirl' || this.characterId === 'galaxyman' || this.characterId === 'tentacle2' || this.characterId === 'legoman3' || this.characterId === 'monkeyking2') {
@@ -4634,6 +4690,14 @@ export default function App() {
           this.aiDecisionTimer = aiProf.decisionDelayAfterUlt;
           return;
         }
+      }
+
+      // Custom Fighter Far M1 AI (delegates to chosen farM1SourceId inside startAction('punch'))
+      if (this.customBuild && absDist > 135 && this.farM1Cooldown <= 0 && Math.random() < diff.attackAggression * 0.46) {
+        this.startAction('punch');
+        const [minDelay, maxDelay] = diff.aiReactionDelay;
+        this.aiDecisionTimer = minDelay + Math.random() * (maxDelay - minDelay);
+        return;
       }
 
       // Nova Far M1 Blinding Star Bolt AI
@@ -5122,6 +5186,372 @@ export default function App() {
       }
     }
 
+    executeUltimateForSource(charId: CharacterId, ultSlot: number, opp: Fighter | null) {
+      const isUlt2 = ultSlot === 2;
+      const isUlt3 = ultSlot === 3;
+      const isUlt4 = ultSlot === 4;
+      const isUlt5 = ultSlot === 5;
+      const isUlt6 = ultSlot === 6;
+      const isUlt7 = ultSlot === 7;
+      const isUlt8 = ultSlot === 8;
+
+      if (charId === 'light') {
+        if (isUlt2 && opp) {
+          this.executeSolarCelestialBeam(opp);
+        } else if (opp) {
+          this.executeLightZigzagRush(opp);
+        }
+      } else if (charId === 'master') {
+        if (isUlt2 && opp) {
+          this.executeMasterAerialMinigun(opp);
+        } else if (opp) {
+          this.executeMasterGutBusterRush(opp);
+        }
+      } else if (charId === 'titan') {
+        if (isUlt2 && opp) {
+          this.executeTitanMegaSmash(opp);
+        } else if (opp) {
+          this.executeTitanSpinThrow(opp);
+        }
+      } else if (charId === 'bubblegum') {
+        if (isUlt2) {
+          this.executeGumSwordTransformation();
+        } else if (opp) {
+          this.executeBubblegumPackBomb(opp);
+        }
+      } else if (charId === 'dragon') {
+        if (isUlt2 && opp) {
+          this.executeGiganBarrage(opp);
+        } else {
+          this.executeElDragonPunch();
+        }
+      } else if (charId === 'lightning') {
+        if (isUlt3 && opp) {
+          this.executeFlashInfiniteMassVortex(opp);
+        } else if (isUlt2 && opp) {
+          this.executeFlashMirageBlitzSlam(opp);
+        } else {
+          this.executeFlashVoltCannon();
+        }
+      } else if (charId === 'superman') {
+        if (isUlt3 && opp) {
+          this.executeSupermanSolarNova(opp);
+        } else if (isUlt2 && opp) {
+          this.executeSupermanFreezeSlam(opp);
+        } else if (opp) {
+          this.executeSupermanHeatVision(opp);
+        }
+      } else if (charId === 'mech') {
+        if (isUlt3 && opp) {
+          this.executeMechRobotOverdrive(opp);
+        } else if (isUlt2 && opp) {
+          this.executeMechCarpetBomb(opp);
+        } else if (opp) {
+          this.executeMechGatlingBarrage(opp);
+        }
+      } else if (charId === 'cloner') {
+        if (isUlt3 && opp) {
+          this.executeClonerHiveConvergence(opp);
+        } else if (isUlt2 && opp) {
+          this.executeClonerMirageSwap(opp);
+        } else if (opp) {
+          this.executeClonerCloneArmy(opp);
+        }
+      } else if (charId === 'qattara') {
+        if (isUlt3 && opp) {
+          this.executeQattaraSkyRain(opp);
+        } else if (isUlt2 && opp) {
+          this.executeQattaraIaiFlash(opp);
+        } else if (opp) {
+          this.executeQattaraTempest(opp);
+        }
+      } else if (charId === 'dragon2') {
+        if (isUlt3 && opp) {
+          this.executeDragon2MeteorApocalypse(opp);
+        } else if (isUlt2 && opp) {
+          this.executeDragon2SkyDive(opp);
+        } else if (opp) {
+          this.executeDragon2FlameBreath(opp);
+        }
+      } else if (charId === 'lightning2') {
+        if (isUlt3 && opp) {
+          this.executeLightning2StormSingularity(opp);
+        } else if (isUlt2 && opp) {
+          this.executeLightning2CelestialDescent(opp);
+        } else if (opp) {
+          this.executeLightning2OmegaRail(opp);
+        }
+      } else if (charId === 'white2') {
+        if (isUlt3 && opp) {
+          this.executeWhite2AscensionMatrix(opp);
+        } else if (isUlt2 && opp) {
+          this.executeWhite2KineticDomain(opp);
+        } else if (opp) {
+          this.executeWhite2InfiniteChain(opp);
+        }
+      } else if (charId === 'spiderman') {
+        if (isUlt4 && opp) {
+          this.executeSpidermanSymbioteCarnage(opp);
+        } else if (isUlt3 && opp) {
+          this.executeSpidermanSwingSlam(opp);
+        } else if (isUlt2 && opp) {
+          this.executeSpidermanIronSpider(opp);
+        } else if (opp) {
+          this.executeSpidermanWebBlossom(opp);
+        }
+      } else if (charId === 'bubblegum2') {
+        if (isUlt3 && opp) {
+          this.executeBubblegum2MegaBubble(opp);
+        } else if (isUlt2 && opp) {
+          this.executeBubblegum2CandyStorm(opp);
+        } else if (opp) {
+          this.executeBubblegum2GumCage(opp);
+        }
+      } else if (charId === 'crag') {
+        if (isUlt4 && opp) {
+          this.executeCragUlt4PlanetaryColossus(opp);
+        } else if (isUlt3 && opp) {
+          this.executeCragUlt3MonolithSlam(opp);
+        } else if (isUlt2 && opp) {
+          this.executeCragUlt2DoubleStomp(opp);
+        } else if (opp) {
+          this.executeCragUlt1Haymaker(opp);
+        }
+      } else if (charId === 'boxer') {
+        if (isUlt3) {
+          this.executeBoxerUlt3Madness(opp);
+        } else if (isUlt2 && opp) {
+          this.executeBoxerUlt2Beatdown(opp);
+        } else if (opp) {
+          this.executeBoxerUlt1BoxingCombo(opp);
+        }
+      } else if (charId === 'mecca') {
+        if (isUlt4 && opp) {
+          this.executeMeccaUlt4OmegaVortex(opp);
+        } else if (isUlt3 && opp) {
+          this.executeMeccaUlt3BodyCannon(opp);
+        } else if (isUlt2 && opp) {
+          this.executeMeccaUlt2Switcheroo(opp);
+        } else if (opp) {
+          this.executeMeccaUlt1Swarm(opp);
+        }
+      } else if (charId === 'tentacle') {
+        if (isUlt4 && opp) {
+          this.executeTentacleUlt4AbyssCage(opp);
+        } else if (isUlt3) {
+          this.executeTentacleUlt3Forest(opp);
+        } else if (isUlt2 && opp) {
+          this.executeTentacleUlt2BindDrag(opp);
+        } else if (opp) {
+          this.executeTentacleUlt1Barrage(opp);
+        }
+      } else if (charId === 'tentacle2') {
+        if (isUlt5 && opp) {
+          this.executeTentacle2Ult5IronSwarm(opp);
+        } else if (isUlt4 && opp) {
+          this.executeTentacle2Ult4OrbitalDrop(opp);
+        } else if (isUlt3 && opp) {
+          this.executeTentacle2Ult3WebMatrix(opp);
+        } else if (isUlt2 && opp) {
+          this.executeTentacle2Ult2Stars(opp);
+        } else if (opp) {
+          this.executeTentacle2Ult1BillyBounce(opp);
+        }
+      } else if (charId === 'warrior') {
+        if (isUlt4 && opp) {
+          this.executeWarriorUlt4SkyCutscene(opp);
+        } else if (isUlt3 && opp) {
+          this.executeWarriorUlt3DrainCrush(opp);
+        } else if (isUlt2 && opp) {
+          this.executeWarriorUlt2Blitz(opp);
+        } else if (opp) {
+          this.executeWarriorUlt1Suplex(opp);
+        }
+      } else if (charId === 'aimbot') {
+        if (isUlt4 && opp) {
+          this.executeAimbotUlt4SkyCutscene(opp);
+        } else if (isUlt3 && opp) {
+          this.executeAimbotUlt3Siphon(opp);
+        } else if (isUlt2 && opp) {
+          this.executeAimbotUlt2Barrage(opp);
+        } else if (opp) {
+          this.executeAimbotUlt1Blitz(opp);
+        }
+      } else if (charId === 'warrior2') {
+        if (isUlt3 && opp) {
+          this.executeWarrior2Ult3Symphony(opp);
+        } else if (isUlt2 && opp) {
+          this.executeWarrior2Ult2SiegeToss(opp);
+        } else if (opp) {
+          this.executeWarrior2Ult1Marathon(opp);
+        }
+      } else if (charId === 'gungirl') {
+        if (isUlt5 && opp) {
+          this.executeGunGirlUlt5Nuke(opp);
+        } else if (isUlt4 && opp) {
+          this.executeGunGirlUlt4Gunship(opp);
+        } else if (isUlt3 && opp) {
+          this.executeGunGirlUlt3RpgSalvo(opp);
+        } else if (isUlt2 && opp) {
+          this.executeGunGirlUlt2MagDump(opp);
+        } else if (opp) {
+          this.executeGunGirlUlt1GunKata(opp);
+        }
+      } else if (charId === 'monkeyking') {
+        if (isUlt3 && opp) {
+          this.executeMonkeyKingUlt3Cataclysm(opp);
+        } else if (isUlt2 && opp) {
+          this.executeMonkeyKingUlt2PillarSmash(opp);
+        } else if (opp) {
+          this.executeMonkeyKingUlt1CatchSlam(opp);
+        }
+      } else if (charId === 'monkeyking2') {
+        if (isUlt5 && opp) {
+          this.executeMonkeyKing2Ult5Cataclysm(opp);
+        } else if (isUlt4 && opp) {
+          this.executeMonkeyKing2Ult4Nirvana(opp);
+        } else if (isUlt3 && opp) {
+          this.executeMonkeyKing2Ult3Pillar(opp);
+        } else if (isUlt2 && opp) {
+          this.executeMonkeyKing2Ult2Clones(opp);
+        } else if (opp) {
+          this.executeMonkeyKing2Ult1Cyclone(opp);
+        }
+      } else if (charId === 'legoman') {
+        if (isUlt4 && opp) {
+          this.executeLegoUlt4Arsenal(opp);
+        } else if (isUlt3 && opp) {
+          this.executeLegoUlt3Hammer(opp);
+        } else if (isUlt2 && opp) {
+          this.executeLegoUlt2MasterBeatdown(opp);
+        } else if (opp) {
+          this.executeLegoUlt1BrickCombo(opp);
+        }
+      } else if (charId === 'legoman2') {
+        if (isUlt4 && opp) {
+          this.executeLego2Ult4SpiderVerse(opp);
+        } else if (isUlt3 && opp) {
+          this.executeLego2Ult3SpiderCatapult(opp);
+        } else if (isUlt2 && opp) {
+          this.executeLego2Ult2WebSlam(opp);
+        } else if (opp) {
+          this.executeLego2Ult1WebBlitz(opp);
+        }
+      } else if (charId === 'legoman3') {
+        if (isUlt5 && opp) {
+          this.executeLego3Ult5OmegaFortress(opp);
+        } else if (isUlt4 && opp) {
+          this.executeLego3Ult4MegaTrain(opp);
+        } else if (isUlt3 && opp) {
+          this.executeLego3Ult3PianoSafe(opp);
+        } else if (isUlt2 && opp) {
+          this.executeLego3Ult2Steamroller(opp);
+        } else if (opp) {
+          this.executeLego3Ult1Toilet(opp);
+        }
+      } else if (charId === 'gangster') {
+        if (isUlt4 && opp) {
+          this.executeGangsterUlt4Godfather(opp);
+        } else if (isUlt3 && opp) {
+          this.executeGangsterUlt3Cement(opp);
+        } else if (isUlt2 && opp) {
+          this.executeGangsterUlt2Offer(opp);
+        } else if (opp) {
+          this.executeGangsterUlt1DriveBy(opp);
+        }
+      } else if (charId === 'galaxyman') {
+        if (isUlt5 && opp) {
+          this.executeGalaxyUlt5Quasar(opp);
+        } else if (isUlt4 && opp) {
+          this.executeGalaxyUlt4Constellation(opp);
+        } else if (isUlt3 && opp) {
+          this.executeGalaxyUlt3MeteorShower(opp);
+        } else if (isUlt2 && opp) {
+          this.executeGalaxyUlt2BlackHole(opp);
+        } else if (opp) {
+          this.executeGalaxyUlt1Supernova(opp);
+        }
+      } else if (charId === 'elemental') {
+        if (isUlt3 && opp) {
+          this.executeElementalUlt3OuterEarthZoom(opp);
+        } else if (isUlt2 && opp) {
+          this.executeElementalUlt2CrustCrush(opp);
+        } else if (opp) {
+          this.executeElementalUlt1Avalanche(opp);
+        }
+      } else if (charId === 'nova') {
+        if (isUlt3 && opp) {
+          this.executeNovaUlt3Starfall(opp);
+        } else if (isUlt2 && opp) {
+          this.executeNovaUlt2EyeLaserDive(opp);
+        } else if (opp) {
+          this.executeNovaUlt1HyperBlitz(opp);
+        }
+      } else if (charId === 'waterboy') {
+        if (isUlt3 && opp) {
+          this.executeWaterBoyUlt3Tsunami(opp);
+        } else if (isUlt2 && opp) {
+          this.executeWaterBoyUlt2Whirlpool(opp);
+        } else if (opp) {
+          this.executeWaterBoyUlt1TidalWave(opp);
+        }
+      } else if (charId === 'beachdude') {
+        if (isUlt4 && opp) {
+          this.executeBeachDudeUlt4SolarMeteor(opp);
+        } else if (isUlt3 && opp) {
+          this.executeBeachDudeUlt3Tsunami(opp);
+        } else if (isUlt2 && opp) {
+          this.executeBeachDudeUlt2Cyclone(opp);
+        } else if (opp) {
+          this.executeBeachDudeUlt1BarrelBlitz(opp);
+        }
+      } else if (charId === 'naruto') {
+        if (isUlt4 && opp) {
+          this.executeNarutoUlt4Kurama(opp);
+        } else if (isUlt3 && opp) {
+          this.executeNarutoUlt3Rasenshuriken(opp);
+        } else if (isUlt2 && opp) {
+          this.executeNarutoUlt2Barrage(opp);
+        } else if (opp) {
+          this.executeNarutoUlt1Rasengan(opp);
+        }
+      } else if (charId === 'narutorage1') {
+        if (isUlt4 && opp) {
+          this.executeNarutoRage1Ult4Rampage(opp);
+        } else if (isUlt3 && opp) {
+          this.executeNarutoRage1Ult3Frenzy(opp);
+        } else if (isUlt2 && opp) {
+          this.executeNarutoRage1Ult2ArmSlam(opp);
+        } else if (opp) {
+          this.executeNarutoRage1Ult1Vermilion(opp);
+        }
+      } else if (charId === 'narutokurama') {
+        if (isUlt8 && opp) {
+          this.executeNarutoKuramaUlt8Ashura(opp);
+        } else if (isUlt7 && opp) {
+          this.executeNarutoKuramaUlt7Cataclysm(opp);
+        } else if (isUlt6 && opp) {
+          this.executeNarutoKuramaUlt6Truthseeker(opp);
+        } else if (isUlt5 && opp) {
+          this.executeNarutoKuramaUlt5Rasenshuriken(opp);
+        } else if (isUlt4 && opp) {
+          this.executeNarutoKuramaUlt4Colossus(opp);
+        } else if (isUlt3 && opp) {
+          this.executeNarutoKuramaUlt3Bijuudama(opp);
+        } else if (isUlt2 && opp) {
+          this.executeNarutoKuramaUlt2Planetary(opp);
+        } else if (opp) {
+          this.executeNarutoKuramaUlt1Fang(opp);
+        }
+      } else {
+        if (isUlt2 && opp) {
+          this.executeRushCombo(opp);
+        } else {
+          this.executeMegaPunch();
+        }
+      }
+    }
+
     startAction(type: string) {
       if (
         type === 'ultimate' ||
@@ -5136,13 +5566,59 @@ export default function App() {
         type === 'rush_ultimate' ||
         type === 'mega_ultimate'
       ) {
+        const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
+
+        if (this.customBuild) {
+          const slotNum =
+            type === 'ultimate_2' || type === 'rush_ultimate'
+              ? 2
+              : type === 'ultimate_3'
+              ? 3
+              : type === 'ultimate_4'
+              ? 4
+              : 1;
+          const sel =
+            slotNum === 1
+              ? this.customBuild.ult1Source
+              : slotNum === 2
+              ? this.customBuild.ult2Source
+              : slotNum === 3
+              ? this.customBuild.ult3Source
+              : this.customBuild.ult4Source;
+          if (!sel) return;
+
+          if (sel.charId === 'elemental' && sel.slot === 3) {
+            if (!canUseElementalOuterEarth(this.outerEarthCooldown) || outerEarthZoomRef.current?.active) {
+              const secs = Math.max(1, Math.ceil(this.outerEarthCooldown / 60));
+              showFloatingText(`OUTER EARTH ZOOM IN ${secs}s`);
+              return;
+            }
+            if (opp) {
+              this.characterId = 'elemental';
+              this.executeElementalUlt3OuterEarthZoom(opp);
+            }
+            return;
+          }
+
+          if (this.ultMeter < 100) return;
+          this.ultMeter = 0;
+          soundFx.playUltActivate();
+          if (this.isPlayer) {
+            playerUltimateRef.current = 0;
+            setUltMeter(0);
+            matchUltimatesUsedRef.current += 1;
+          }
+          this.characterId = sel.charId;
+          this.executeUltimateForSource(sel.charId, sel.slot, opp);
+          return;
+        }
+
         if (this.characterId === 'elemental' && type === 'ultimate_3') {
           if (!canUseElementalOuterEarth(this.outerEarthCooldown) || outerEarthZoomRef.current?.active) {
             const secs = Math.max(1, Math.ceil(this.outerEarthCooldown / 60));
             showFloatingText(`OUTER EARTH ZOOM IN ${secs}s`);
             return;
           }
-          const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
           if (opp) {
             this.executeElementalUlt3OuterEarthZoom(opp);
           }
@@ -5157,374 +5633,32 @@ export default function App() {
           matchUltimatesUsedRef.current += 1;
         }
 
-        const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
-        const isUlt2 = type === 'ultimate_2' || type === 'rush_ultimate';
-        const isUlt3 = type === 'ultimate_3';
-        const isUlt4 = type === 'ultimate_4';
-        const isUlt5 = type === 'ultimate_5';
-        const isUlt6 = type === 'ultimate_6';
-        const isUlt7 = type === 'ultimate_7';
-        const isUlt8 = type === 'ultimate_8';
-
-        if (this.characterId === 'light') {
-          if (isUlt2 && opp) {
-            this.executeSolarCelestialBeam(opp);
-          } else if (opp) {
-            this.executeLightZigzagRush(opp);
-          }
-        } else if (this.characterId === 'master') {
-          if (isUlt2 && opp) {
-            this.executeMasterAerialMinigun(opp);
-          } else if (opp) {
-            this.executeMasterGutBusterRush(opp);
-          }
-        } else if (this.characterId === 'titan') {
-          if (isUlt2 && opp) {
-            this.executeTitanMegaSmash(opp);
-          } else if (opp) {
-            this.executeTitanSpinThrow(opp);
-          }
-        } else if (this.characterId === 'bubblegum') {
-          if (isUlt2) {
-            this.executeGumSwordTransformation();
-          } else if (opp) {
-            this.executeBubblegumPackBomb(opp);
-          }
-        } else if (this.characterId === 'dragon') {
-          if (isUlt2 && opp) {
-            this.executeGiganBarrage(opp);
-          } else {
-            this.executeElDragonPunch();
-          }
-        } else if (this.characterId === 'lightning') {
-          if (isUlt3 && opp) {
-            this.executeFlashInfiniteMassVortex(opp);
-          } else if (isUlt2 && opp) {
-            this.executeFlashMirageBlitzSlam(opp);
-          } else {
-            this.executeFlashVoltCannon();
-          }
-        } else if (this.characterId === 'superman') {
-          if (isUlt3 && opp) {
-            this.executeSupermanSolarNova(opp);
-          } else if (isUlt2 && opp) {
-            this.executeSupermanFreezeSlam(opp);
-          } else if (opp) {
-            this.executeSupermanHeatVision(opp);
-          }
-        } else if (this.characterId === 'mech') {
-          if (isUlt3 && opp) {
-            this.executeMechRobotOverdrive(opp);
-          } else if (isUlt2 && opp) {
-            this.executeMechCarpetBomb(opp);
-          } else if (opp) {
-            this.executeMechGatlingBarrage(opp);
-          }
-        } else if (this.characterId === 'cloner') {
-          if (isUlt3 && opp) {
-            this.executeClonerHiveConvergence(opp);
-          } else if (isUlt2 && opp) {
-            this.executeClonerMirageSwap(opp);
-          } else if (opp) {
-            this.executeClonerCloneArmy(opp);
-          }
-        } else if (this.characterId === 'qattara') {
-          if (isUlt3 && opp) {
-            this.executeQattaraSkyRain(opp);
-          } else if (isUlt2 && opp) {
-            this.executeQattaraIaiFlash(opp);
-          } else if (opp) {
-            this.executeQattaraTempest(opp);
-          }
-        } else if (this.characterId === 'dragon2') {
-          if (isUlt3 && opp) {
-            this.executeDragon2MeteorApocalypse(opp);
-          } else if (isUlt2 && opp) {
-            this.executeDragon2SkyDive(opp);
-          } else if (opp) {
-            this.executeDragon2FlameBreath(opp);
-          }
-        } else if (this.characterId === 'lightning2') {
-          if (isUlt3 && opp) {
-            this.executeLightning2StormSingularity(opp);
-          } else if (isUlt2 && opp) {
-            this.executeLightning2CelestialDescent(opp);
-          } else if (opp) {
-            this.executeLightning2OmegaRail(opp);
-          }
-        } else if (this.characterId === 'white2') {
-          if (isUlt3 && opp) {
-            this.executeWhite2AscensionMatrix(opp);
-          } else if (isUlt2 && opp) {
-            this.executeWhite2KineticDomain(opp);
-          } else if (opp) {
-            this.executeWhite2InfiniteChain(opp);
-          }
-        } else if (this.characterId === 'spiderman') {
-          if (isUlt4 && opp) {
-            this.executeSpidermanSymbioteCarnage(opp);
-          } else if (isUlt3 && opp) {
-            this.executeSpidermanSwingSlam(opp);
-          } else if (isUlt2 && opp) {
-            this.executeSpidermanIronSpider(opp);
-          } else if (opp) {
-            this.executeSpidermanWebBlossom(opp);
-          }
-        } else if (this.characterId === 'bubblegum2') {
-          if (isUlt3 && opp) {
-            this.executeBubblegum2MegaBubble(opp);
-          } else if (isUlt2 && opp) {
-            this.executeBubblegum2CandyStorm(opp);
-          } else if (opp) {
-            this.executeBubblegum2GumCage(opp);
-          }
-        } else if (this.characterId === 'crag') {
-          if (isUlt4 && opp) {
-            this.executeCragUlt4PlanetaryColossus(opp);
-          } else if (isUlt3 && opp) {
-            this.executeCragUlt3MonolithSlam(opp);
-          } else if (isUlt2 && opp) {
-            this.executeCragUlt2DoubleStomp(opp);
-          } else if (opp) {
-            this.executeCragUlt1Haymaker(opp);
-          }
-        } else if (this.characterId === 'boxer') {
-          if (isUlt3) {
-            this.executeBoxerUlt3Madness(opp);
-          } else if (isUlt2 && opp) {
-            this.executeBoxerUlt2Beatdown(opp);
-          } else if (opp) {
-            this.executeBoxerUlt1BoxingCombo(opp);
-          }
-        } else if (this.characterId === 'mecca') {
-          if (isUlt4 && opp) {
-            this.executeMeccaUlt4OmegaVortex(opp);
-          } else if (isUlt3 && opp) {
-            this.executeMeccaUlt3BodyCannon(opp);
-          } else if (isUlt2 && opp) {
-            this.executeMeccaUlt2Switcheroo(opp);
-          } else if (opp) {
-            this.executeMeccaUlt1Swarm(opp);
-          }
-        } else if (this.characterId === 'tentacle') {
-          if (isUlt4 && opp) {
-            this.executeTentacleUlt4AbyssCage(opp);
-          } else if (isUlt3) {
-            this.executeTentacleUlt3Forest(opp);
-          } else if (isUlt2 && opp) {
-            this.executeTentacleUlt2BindDrag(opp);
-          } else if (opp) {
-            this.executeTentacleUlt1Barrage(opp);
-          }
-        } else if (this.characterId === 'tentacle2') {
-          if (isUlt5 && opp) {
-            this.executeTentacle2Ult5IronSwarm(opp);
-          } else if (isUlt4 && opp) {
-            this.executeTentacle2Ult4OrbitalDrop(opp);
-          } else if (isUlt3 && opp) {
-            this.executeTentacle2Ult3WebMatrix(opp);
-          } else if (isUlt2 && opp) {
-            this.executeTentacle2Ult2Stars(opp);
-          } else if (opp) {
-            this.executeTentacle2Ult1BillyBounce(opp);
-          }
-        } else if (this.characterId === 'warrior') {
-          if (isUlt4 && opp) {
-            this.executeWarriorUlt4SkyCutscene(opp);
-          } else if (isUlt3 && opp) {
-            this.executeWarriorUlt3DrainCrush(opp);
-          } else if (isUlt2 && opp) {
-            this.executeWarriorUlt2Blitz(opp);
-          } else if (opp) {
-            this.executeWarriorUlt1Suplex(opp);
-          }
-        } else if (this.characterId === 'aimbot') {
-          if (isUlt4 && opp) {
-            this.executeAimbotUlt4SkyCutscene(opp);
-          } else if (isUlt3 && opp) {
-            this.executeAimbotUlt3Siphon(opp);
-          } else if (isUlt2 && opp) {
-            this.executeAimbotUlt2Barrage(opp);
-          } else if (opp) {
-            this.executeAimbotUlt1Blitz(opp);
-          }
-        } else if (this.characterId === 'warrior2') {
-          if (isUlt3 && opp) {
-            this.executeWarrior2Ult3Symphony(opp);
-          } else if (isUlt2 && opp) {
-            this.executeWarrior2Ult2SiegeToss(opp);
-          } else if (opp) {
-            this.executeWarrior2Ult1Marathon(opp);
-          }
-        } else if (this.characterId === 'gungirl') {
-          if (isUlt5 && opp) {
-            this.executeGunGirlUlt5Nuke(opp);
-          } else if (isUlt4 && opp) {
-            this.executeGunGirlUlt4Gunship(opp);
-          } else if (isUlt3 && opp) {
-            this.executeGunGirlUlt3RpgSalvo(opp);
-          } else if (isUlt2 && opp) {
-            this.executeGunGirlUlt2MagDump(opp);
-          } else if (opp) {
-            this.executeGunGirlUlt1GunKata(opp);
-          }
-        } else if (this.characterId === 'monkeyking') {
-          if (isUlt3 && opp) {
-            this.executeMonkeyKingUlt3Cataclysm(opp);
-          } else if (isUlt2 && opp) {
-            this.executeMonkeyKingUlt2PillarSmash(opp);
-          } else if (opp) {
-            this.executeMonkeyKingUlt1CatchSlam(opp);
-          }
-        } else if (this.characterId === 'monkeyking2') {
-          if (isUlt5 && opp) {
-            this.executeMonkeyKing2Ult5Cataclysm(opp);
-          } else if (isUlt4 && opp) {
-            this.executeMonkeyKing2Ult4Nirvana(opp);
-          } else if (isUlt3 && opp) {
-            this.executeMonkeyKing2Ult3Pillar(opp);
-          } else if (isUlt2 && opp) {
-            this.executeMonkeyKing2Ult2Clones(opp);
-          } else if (opp) {
-            this.executeMonkeyKing2Ult1Cyclone(opp);
-          }
-        } else if (this.characterId === 'legoman') {
-          if (isUlt4 && opp) {
-            this.executeLegoUlt4Arsenal(opp);
-          } else if (isUlt3 && opp) {
-            this.executeLegoUlt3Hammer(opp);
-          } else if (isUlt2 && opp) {
-            this.executeLegoUlt2MasterBeatdown(opp);
-          } else if (opp) {
-            this.executeLegoUlt1BrickCombo(opp);
-          }
-        } else if (this.characterId === 'legoman2') {
-          if (isUlt4 && opp) {
-            this.executeLego2Ult4SpiderVerse(opp);
-          } else if (isUlt3 && opp) {
-            this.executeLego2Ult3SpiderCatapult(opp);
-          } else if (isUlt2 && opp) {
-            this.executeLego2Ult2WebSlam(opp);
-          } else if (opp) {
-            this.executeLego2Ult1WebBlitz(opp);
-          }
-        } else if (this.characterId === 'legoman3') {
-          if (isUlt5 && opp) {
-            this.executeLego3Ult5OmegaFortress(opp);
-          } else if (isUlt4 && opp) {
-            this.executeLego3Ult4MegaTrain(opp);
-          } else if (isUlt3 && opp) {
-            this.executeLego3Ult3PianoSafe(opp);
-          } else if (isUlt2 && opp) {
-            this.executeLego3Ult2Steamroller(opp);
-          } else if (opp) {
-            this.executeLego3Ult1Toilet(opp);
-          }
-        } else if (this.characterId === 'gangster') {
-          if (isUlt4 && opp) {
-            this.executeGangsterUlt4Godfather(opp);
-          } else if (isUlt3 && opp) {
-            this.executeGangsterUlt3Cement(opp);
-          } else if (isUlt2 && opp) {
-            this.executeGangsterUlt2Offer(opp);
-          } else if (opp) {
-            this.executeGangsterUlt1DriveBy(opp);
-          }
-        } else if (this.characterId === 'galaxyman') {
-          if (isUlt5 && opp) {
-            this.executeGalaxyUlt5Quasar(opp);
-          } else if (isUlt4 && opp) {
-            this.executeGalaxyUlt4Constellation(opp);
-          } else if (isUlt3 && opp) {
-            this.executeGalaxyUlt3MeteorShower(opp);
-          } else if (isUlt2 && opp) {
-            this.executeGalaxyUlt2BlackHole(opp);
-          } else if (opp) {
-            this.executeGalaxyUlt1Supernova(opp);
-          }
-        } else if (this.characterId === 'elemental') {
-          if (isUlt3 && opp) {
-            this.executeElementalUlt3OuterEarthZoom(opp);
-          } else if (isUlt2 && opp) {
-            this.executeElementalUlt2CrustCrush(opp);
-          } else if (opp) {
-            this.executeElementalUlt1Avalanche(opp);
-          }
-        } else if (this.characterId === 'nova') {
-          if (isUlt3 && opp) {
-            this.executeNovaUlt3Starfall(opp);
-          } else if (isUlt2 && opp) {
-            this.executeNovaUlt2EyeLaserDive(opp);
-          } else if (opp) {
-            this.executeNovaUlt1HyperBlitz(opp);
-          }
-        } else if (this.characterId === 'waterboy') {
-          if (isUlt3 && opp) {
-            this.executeWaterBoyUlt3Tsunami(opp);
-          } else if (isUlt2 && opp) {
-            this.executeWaterBoyUlt2Whirlpool(opp);
-          } else if (opp) {
-            this.executeWaterBoyUlt1TidalWave(opp);
-          }
-        } else if (this.characterId === 'beachdude') {
-          if (isUlt4 && opp) {
-            this.executeBeachDudeUlt4SolarMeteor(opp);
-          } else if (isUlt3 && opp) {
-            this.executeBeachDudeUlt3Tsunami(opp);
-          } else if (isUlt2 && opp) {
-            this.executeBeachDudeUlt2Cyclone(opp);
-          } else if (opp) {
-            this.executeBeachDudeUlt1BarrelBlitz(opp);
-          }
-        } else if (this.characterId === 'naruto') {
-          if (isUlt4 && opp) {
-            this.executeNarutoUlt4Kurama(opp);
-          } else if (isUlt3 && opp) {
-            this.executeNarutoUlt3Rasenshuriken(opp);
-          } else if (isUlt2 && opp) {
-            this.executeNarutoUlt2Barrage(opp);
-          } else if (opp) {
-            this.executeNarutoUlt1Rasengan(opp);
-          }
-        } else if (this.characterId === 'narutorage1') {
-          if (isUlt4 && opp) {
-            this.executeNarutoRage1Ult4Rampage(opp);
-          } else if (isUlt3 && opp) {
-            this.executeNarutoRage1Ult3Frenzy(opp);
-          } else if (isUlt2 && opp) {
-            this.executeNarutoRage1Ult2ArmSlam(opp);
-          } else if (opp) {
-            this.executeNarutoRage1Ult1Vermilion(opp);
-          }
-        } else if (this.characterId === 'narutokurama') {
-          if (isUlt8 && opp) {
-            this.executeNarutoKuramaUlt8Ashura(opp);
-          } else if (isUlt7 && opp) {
-            this.executeNarutoKuramaUlt7Cataclysm(opp);
-          } else if (isUlt6 && opp) {
-            this.executeNarutoKuramaUlt6Truthseeker(opp);
-          } else if (isUlt5 && opp) {
-            this.executeNarutoKuramaUlt5Rasenshuriken(opp);
-          } else if (isUlt4 && opp) {
-            this.executeNarutoKuramaUlt4Colossus(opp);
-          } else if (isUlt3 && opp) {
-            this.executeNarutoKuramaUlt3Bijuudama(opp);
-          } else if (isUlt2 && opp) {
-            this.executeNarutoKuramaUlt2Planetary(opp);
-          } else if (opp) {
-            this.executeNarutoKuramaUlt1Fang(opp);
-          }
-        } else {
-          if (isUlt2 && opp) {
-            this.executeRushCombo(opp);
-          } else {
-            this.executeMegaPunch();
-          }
-        }
+        const ultSlot =
+          type === 'ultimate_8'
+            ? 8
+            : type === 'ultimate_7'
+            ? 7
+            : type === 'ultimate_6'
+            ? 6
+            : type === 'ultimate_5'
+            ? 5
+            : type === 'ultimate_4'
+            ? 4
+            : type === 'ultimate_3'
+            ? 3
+            : type === 'ultimate_2' || type === 'rush_ultimate'
+            ? 2
+            : 1;
+        this.executeUltimateForSource(this.characterId, ultSlot, opp);
         return;
       }
 
       if (type === 'punch') {
+        if (this.customBuild) {
+          const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
+          const dist = opp ? Math.abs(opp.pos.x - this.pos.x) : 0;
+          this.characterId = dist > 130 ? this.customBuild.farM1SourceId : this.customBuild.m1SourceId;
+        }
         // Light Far M1 Check: If spaced away from opponent (> 130px) and cooldown is ready (5s), summon Mini Light Beam laser!
         if (this.characterId === 'light') {
           const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
@@ -7118,6 +7252,9 @@ export default function App() {
           }
         }
 
+        if (this.customBuild) {
+          this.characterId = this.customBuild.m1SourceId;
+        }
         if (this.characterId === 'aimbot') {
           const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
           this.snapAimbotToOpponent(opp, undefined, false, false);
@@ -7168,6 +7305,9 @@ export default function App() {
         this.comboIndex = (this.comboIndex + 1) % maxComboHits;
         this.comboTimer = this.characterId === 'aimbot' ? AIMBOT_COMBO_WINDOW_FRAMES : this.characterId === 'white2' || this.characterId === 'legoman' ? LEGO_COMBO_WINDOW_FRAMES : this.characterId === 'legoman2' ? LEGO2_COMBO_WINDOW_FRAMES : this.characterId === 'legoman3' ? LEGO3_COMBO_WINDOW_FRAMES : this.characterId === 'gangster' ? GANGSTER_COMBO_WINDOW_FRAMES : this.characterId === 'warrior2' ? WARRIOR2_COMBO_WINDOW_FRAMES : this.characterId === 'galaxyman' ? GALAXY_COMBO_WINDOW_FRAMES : this.characterId === 'elemental' ? ELEMENTAL_COMBO_WINDOW_FRAMES : this.characterId === 'nova' ? NOVA_COMBO_WINDOW_FRAMES : this.characterId === 'waterboy' ? WATERBOY_COMBO_WINDOW_FRAMES : this.characterId === 'beachdude' ? BEACHDUDE_COMBO_WINDOW_FRAMES : this.characterId === 'naruto' ? NARUTO_COMBO_WINDOW_FRAMES : this.characterId === 'narutorage1' ? NARUTO_RAGE1_COMBO_WINDOW_FRAMES : this.characterId === 'narutokurama' ? NARUTOKURAMA_COMBO_WINDOW_FRAMES : this.characterId === 'monkeyking2' ? 95 : this.characterId === 'spiderman' || this.characterId === 'boxer' || this.characterId === 'tentacle' || this.characterId === 'tentacle2' || this.characterId === 'warrior' || this.characterId === 'monkeyking' ? 85 : this.characterId === 'bubblegum2' || this.characterId === 'crag' ? 75 : 55;
       } else {
+        if (type === 'uppercut' && this.customBuild) {
+          this.characterId = this.customBuild.uppercutSourceId;
+        }
         if (type === 'uppercut' && this.characterId === 'light') {
           const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
           if (!canExecuteLightUppercut(this.uppercutCooldown, opp?.state ?? 'idle', opp?.isAirborne ?? false)) {
@@ -25411,8 +25551,11 @@ export default function App() {
         attacker?.characterId === 'monkeyking2' && reactionType.startsWith('monkeyking2_')
           ? getMonkeyKing2TransformDamageMultiplier(attacker.monkeyKing2TransformTimer > 0)
           : 1.0;
+      const customAttackMult = attacker?.customBuild
+        ? computeCustomBuildStats(attacker.customBuild).damageMultiplier
+        : 1.0;
       const finalDamage = Math.round(
-        calc.damage * damageMult * white2ComboMult * warriorSiphonMult * warriorWeakenedMult * mk2TransformMult
+        calc.damage * damageMult * white2ComboMult * warriorSiphonMult * warriorWeakenedMult * mk2TransformMult * customAttackMult
       );
 
       this.hp -= finalDamage;
@@ -25743,6 +25886,18 @@ export default function App() {
 
             setProfile(finalProfile);
             profileRef.current = finalProfile;
+
+            const shardRes = calculateMatchShardRewards({
+              mode: matchTypeRef.current,
+              won: playerWon,
+              maxCombo: maxComboRef.current,
+              difficulty: activeDifficultyRef.current,
+              unlockedBlueprintIds: shardWalletRef.current.unlockedBlueprintIds,
+            });
+            const nextWallet = applyShardRewards(shardWalletRef.current, shardRes);
+            shardWalletRef.current = nextWallet;
+            setShardWallet(nextWallet);
+
             setPostMatchResult({
               won: playerWon,
               rewards: finalResults,
@@ -25763,6 +25918,9 @@ export default function App() {
               usedCoinFever: retentionOut.usedCoinFever,
               boosterPayout: boosterPayout.extraCoinsAwarded > 0 ? boosterPayout : null,
               earnedBooster: retentionOut.earnedBooster,
+              purpleShardsEarned: shardRes.purpleShardsEarned,
+              diamondShardsEarned: shardRes.diamondShardsEarned,
+              blueprintDroppedId: shardRes.blueprintDroppedId,
             });
             setShowPostMatch(true);
             if (streakSavedByShield) {
@@ -28098,6 +28256,33 @@ export default function App() {
       ctx.save();
       ctx.translate(this.pos.x, this.pos.y);
 
+      if (this.customBuild) {
+        const customScale = this.customBuild.scaleMultiplier || 1;
+        ctx.translate(0, -getStickmanGroundHipOffset('white', customScale));
+        ctx.rotate(this.rollAngle);
+        ctx.scale(this.dir * customScale, customScale);
+        if (this.state === 'dash') {
+          ctx.globalAlpha = 0.3;
+          ctx.strokeStyle = this.customBuild.primaryColor || this.color;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(-25, 0);
+          ctx.lineTo(-25, -55);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        drawCustomFighterCanvas(
+          ctx,
+          this.customBuild,
+          this.animFrame,
+          this.state,
+          this.angles,
+          isLowQualityRef.current
+        );
+        ctx.restore();
+        return;
+      }
+
       if (this.characterId === 'superman' && !this.isKO) {
         const hoverH = Math.max(0, dimensionsRef.current.height - 160 - this.pos.y);
         drawSupermanHoverShadow(ctx, 0, hoverH, hoverH, this.animFrame, this.state.startsWith('superman_'));
@@ -29191,15 +29376,22 @@ export default function App() {
   }, [showFloatingText]);
 
   const launchMatchWithChar = useCallback(
-    (charId: CharacterId) => {
-      const pending = pendingMatch;
+    (charId: AnyFighterId, overridePending?: typeof pendingMatch) => {
+      const pending = overridePending !== undefined ? overridePending : pendingMatch;
       const mType = pending?.type || 'ranked';
-      const playerChar = PLAYABLE_CHARACTERS[charId] || PLAYABLE_CHARACTERS.white;
+      const customBuild = isCustomCharacterId(charId)
+        ? shardWalletRef.current.builds.find((b) => b.id === charId) || null
+        : null;
+      const playerChar = customBuild
+        ? resolveCustomCharacterConfig(customBuild)
+        : PLAYABLE_CHARACTERS[charId as CharacterId] || PLAYABLE_CHARACTERS.white;
+      const playerBaseId: CharacterId = customBuild ? customBuild.m1SourceId : (charId as CharacterId);
+      const p1Hp = customBuild ? computeCustomFighterMaxHp(customBuild) : computeFighterMaxHp(playerBaseId);
       matchCharacterIdRef.current = charId;
       setMatchCharacterId(charId);
 
       if (mType === 'ranked') {
-        const opp = pending?.rankedOpponent || generateRandomOpponent(profileRef.current.rankId);
+        const opp = pending?.rankedOpponent || generateRandomOpponent(profileRef.current.rankId, shardWalletRef.current.builds);
         const chosenMap: ArenaMapId = pending?.mapId || activeMapIdRef.current || 'classic';
         setActiveMapId(chosenMap);
         activeMapIdRef.current = chosenMap;
@@ -29411,20 +29603,22 @@ export default function App() {
         setScreen('match');
 
         if (p2Ref.current) {
-          const oppPlayable = opp.character.playableId || 'white';
+          const oppCustom = opp.character.customBuild ?? null;
+          const oppPlayable = oppCustom ? oppCustom.m1SourceId : opp.character.playableId || 'white';
+          p2Ref.current.customBuild = oppCustom;
           p2Ref.current.name = opp.username;
           p2Ref.current.color = opp.character.color;
           p2Ref.current.characterId = oppPlayable;
-          const oppHp = computeFighterMaxHp(oppPlayable);
+          const oppHp = oppCustom ? computeCustomFighterMaxHp(oppCustom) : computeFighterMaxHp(oppPlayable);
           p2Ref.current.maxHp = oppHp;
           p2Ref.current.hp = oppHp;
           p2Ref.current.reset();
         }
         if (p1Ref.current) {
+          p1Ref.current.customBuild = customBuild;
           p1Ref.current.name = playerChar.name;
           p1Ref.current.color = playerChar.color;
-          p1Ref.current.characterId = charId;
-          const p1Hp = computeFighterMaxHp(charId);
+          p1Ref.current.characterId = playerBaseId;
           p1Ref.current.maxHp = p1Hp;
           p1Ref.current.hp = p1Hp;
           p1Ref.current.reset();
@@ -29480,17 +29674,29 @@ export default function App() {
         const isDragon = playableId === 'dragon';
         const isLightning = playableId === 'lightning';
         const diffConfig = DIFFICULTIES[diff];
-        const botName = `${diffConfig.label.toUpperCase()} BOT`;
+        const aiCustom = pickCustomBuildForAi(shardWalletRef.current.builds);
+        const aiCustomConfig = aiCustom ? resolveCustomCharacterConfig(aiCustom) : null;
+        const botName = aiCustomConfig ? `${aiCustomConfig.name.toUpperCase()} (AI)` : `${diffConfig.label.toUpperCase()} BOT`;
         const oppData = {
           username: botName,
-          character: {
-            id: playableId,
-            playableId: playableId as CharacterId,
-            name: isNarutoRage1 ? 'Naruto Rage One' : isNaruto ? 'Naruto' : isWaterBoy ? 'Water Boy' : isNova ? 'Nova' : isElemental ? 'Elemental' : isGalaxyMan ? 'Galaxy Man' : isLegoMan3 ? 'Lego Man 3 Audacity' : isLegoMan2 ? 'LEGO Man 2' : isLegoMan ? 'Lego Man' : isGangster ? 'Gangster' : isMonkeyKing ? 'Monkey King' : isGunGirl ? 'Gun Girl' : isAimbot ? 'Aimbot' : isWarrior2 ? 'Warrior 2' : isWarrior ? 'Warrior' : isTentacle2 ? 'Tentacle Man 2' : isTentacle ? 'Tentacle Man' : isBoxer ? 'Boxer' : isMecca ? 'Mecca' : isCrag ? 'Crag' : isBubblegum2 ? 'Bubblegum 2' : isSpiderman ? 'Spider-Man' : isWhite2 ? 'Stickman Pro V2' : isLightning2 ? 'Lightning V2' : isDragon2 ? 'Drag On 2' : isQattara ? 'Qattara' : isCloner ? 'Cloner' : isMech ? 'Forge' : isSuperman ? 'Superman' : isLight ? 'Light' : isMaster ? 'Master' : isTitan ? 'Titan' : isBubblegum ? 'Bubblegum Girl' : isDragon ? 'Drag On' : isLightning ? 'Flash' : 'Stickman Pro',
-            color: isNarutoRage1 ? '#ef4444' : isNaruto ? '#f97316' : isWaterBoy ? '#0ea5e9' : isNova ? '#fde047' : isElemental ? '#f59e0b' : isGalaxyMan ? '#38bdf8' : isLegoMan3 ? '#fde047' : isLegoMan2 ? '#ef4444' : isLegoMan ? '#facc15' : isGangster ? '#f59e0b' : isMonkeyKing ? '#fbbf24' : isGunGirl ? '#cbd5e1' : isAimbot ? '#22d3ee' : isWarrior2 ? '#cbd5e1' : isWarrior ? '#cbd5e1' : isTentacle2 ? '#dc2626' : isTentacle ? '#10b981' : isBoxer ? '#ef4444' : isMecca ? '#22d3ee' : isCrag ? '#64748b' : isBubblegum2 ? '#f43f5e' : isSpiderman ? '#ef4444' : isWhite2 ? '#f8fafc' : isLightning2 ? '#38bdf8' : isDragon2 ? '#f97316' : isQattara ? '#e2e8f0' : isCloner ? '#10b981' : isMech ? '#f97316' : isSuperman ? '#2563eb' : isLight ? '#fef08a' : isMaster ? '#8b5cf6' : isTitan ? '#f59e0b' : isBubblegum ? '#ec4899' : isDragon ? '#ef4444' : isLightning ? '#ef4444' : '#ffffff',
-            specialty: isNarutoRage1 ? '1400 HP · All-Fours Beast Crawl · Chakra Arm & Ninja Storm Ults' : isNaruto ? '1250 HP · Shadow Clones, Rasengan, Sage Rasenshuriken & Kurama Bijuudama' : isWaterBoy ? '1200 HP · Full Water Arsenal · Tidal Wave, Whirlpool & Tsunami Cataclysm' : isNova ? '1250 HP · Continuous Flight · Blinding Starlight Fury · 3 Brutal Ults' : isElemental ? '1350 HP · Huge Boulder Attacks · Outer Earth Zoom Space Meteor (18s CD)' : isGalaxyMan ? '1200 HP · Cosmic Sovereign · 5 Ultimates & 2 Skins' : isLegoMan3 ? '1650 HP · Goofy OP Brawler · 12 Animated Expressions · 5 Mental Brick Contraption Ults' : isLegoMan2 ? '1300 HP · Spider-Man LEGO · Every Attack Web-Swings & Flips · +35% Rank XP & +50% Coins' : isLegoMan ? '1350 HP · Actual LEGO Minifigure · Brick-Building Weapon Ults' : isGangster ? '1350 HP · Pure Stickman Mob Boss · Smoking Blunt, Black Vans & Gang Homie Teaming' : isMonkeyKing ? '1150 HP · Spinning Ruyi Staff · Nimbus Flight · Airborne Catch Arts · 3 Ults' : isGunGirl ? '1150 HP · Zero VFX · Switch Pistols, AK-47 & RPG · 5 Gun/Nuke Ults' : isAimbot ? '1450 HP · Zero-Input Auto-Lock Dash · Strength Steal · High-Hit Grinder (14–32 Hit Ults)' : isWarrior2 ? '1550 HP · Zero VFX · Slow Crushing Hits & Longest Melee Ultimates' : isWarrior ? '1250 HP · Zero VFX · 6-Hit Martial Combos & Damage Stealing' : isTentacle2 ? '1400 HP · Iron-Spider 6-Waldo Armor · Partial Wall-Crawl · Billy Bounce & 4 Dynamic Stars (5 Ults)' : isTentacle ? '1250 HP · 6 Slimy Tentacles · Multi-Attack & 4 Ults' : isBoxer ? '1150 HP · Boxing Gloves · Bat Beatdown & Madness' : isMecca ? '1100 HP · Full-Body Tech Disassembly & 4 Ults' : isCrag ? '1500 HP · 2 Evades · 4 Massive Ultimates' : isBubblegum2 ? 'Stun Traps, Bubble-Cages & Mega-Bubble' : isSpiderman ? 'Web-Snare & 4 Ultimates' : isWhite2 ? 'Endless Combo Extensions & Kinetic Tether' : isLightning2 ? '1.34x Scale & Literal Cutscene Ultimates' : isDragon2 ? 'Full SVG Wyrm & Meteor Breath' : isQattara ? 'Twin Blades & Sword Waves' : isCloner ? 'Holo-Clones & Mirage Swaps' : isMech ? 'Big Robot & Ordnance' : isSuperman ? 'Levitation & 3 Ultimates' : isLight ? 'Gravity Planet & Solar Beams' : isMaster ? '5-Hit Combos & Aerial Minigun' : isTitan ? 'Colossal Health & Slam Throw' : isBubblegum ? 'Bubble Snipe' : isDragon ? 'Dragon Arts' : isLightning ? '3 Ultimates & Speedforce Blitz' : 'Martial Arts',
-            title: isNarutoRage1 ? 'One-Tailed Kyuubi Cloak · Feral Ninja Storm' : isNaruto ? 'Seventh Hokage · Hyperactive Knucklehead Ninja' : isWaterBoy ? 'Hydro-Tidal Prodigy · Full Water Arsenal' : isNova ? 'Wrathful Starlight Valkyrie' : isElemental ? 'Ancient Earth Colossus · Outer Earth Meteor' : isGalaxyMan ? 'Cosmic Starlight Sovereign · 5 Ultimates' : isLegoMan3 ? 'Audacity Incarnate · Master of Mental Brick Contraptions' : isLegoMan2 ? 'Spider-LEGO Acrobat · Rank & Coin Grinder' : isLegoMan ? 'Master Builder · Brick-Built Weapon Systems' : isGangster ? 'Syndicate Don · Vans, Crew Homies & Tommy-Gun Fire' : isMonkeyKing ? 'Great Sage, Equal of Heaven · Master of Ruyi Jingu Bang' : isGunGirl ? 'Switchable Human Arsenal · 5 Ultimates · Zero VFX' : isAimbot ? 'Cyber-Tactician Ascendant · Auto-Lock Multi-Hit Grinder' : isWarrior2 ? 'Dreadnought Warlord · Zero VFX · Marathon Melee' : isWarrior ? 'Relentless Iron-Knuckle Brawler · Zero VFX' : isTentacle2 ? 'Iron-Spider Tentacle Sovereign · 5 Ultimates' : isTentacle ? 'Six-Limbed Abyssal Horror · 4 Ultimates' : isBoxer ? 'Heavyweight Ring Champion' : isMecca ? 'Modular Living-Tech Combatant · 4 Ultimates' : isCrag ? 'Colossal SPG Rock Golem · 4 Ultimates' : isBubblegum2 ? 'Ultra-Sticky Stun Menace · 3 Ultimates' : isSpiderman ? 'Web-Slinging Acrobat · 4 Ultimates' : isWhite2 ? 'Apex Combo Sovereign · Endless Chain' : isLightning2 ? 'Apex Storm God · Cutscene Sovereign' : isDragon2 ? 'True Sovereign Wyrm' : isQattara ? 'Grandmaster Blade Sovereign' : isCloner ? 'Phantom Mirage & Holo-Duplicate Master' : isMech ? 'Heavy Ordnance & Mech Engineer' : isSuperman ? 'Man of Steel' : isLight ? 'Luminous Sovereign' : isMaster ? 'Grandmaster Specialist' : isTitan ? 'Colossal Health Taker' : isBubblegum ? 'Sweet Pop Prodigy' : isDragon ? 'Dragon Sovereign' : isLightning ? 'Scarlet Speedforce Sovereign' : 'Grandmaster Brawler',
-          },
+          character: aiCustom && aiCustomConfig
+            ? {
+                id: aiCustom.id,
+                playableId: aiCustom.m1SourceId,
+                name: aiCustomConfig.name,
+                color: aiCustomConfig.color,
+                specialty: aiCustomConfig.tagline,
+                title: aiCustomConfig.title,
+                customBuild: aiCustom,
+              }
+            : {
+                id: playableId,
+                playableId: playableId as CharacterId,
+                name: isNarutoRage1 ? 'Naruto Rage One' : isNaruto ? 'Naruto' : isWaterBoy ? 'Water Boy' : isNova ? 'Nova' : isElemental ? 'Elemental' : isGalaxyMan ? 'Galaxy Man' : isLegoMan3 ? 'Lego Man 3 Audacity' : isLegoMan2 ? 'LEGO Man 2' : isLegoMan ? 'Lego Man' : isGangster ? 'Gangster' : isMonkeyKing ? 'Monkey King' : isGunGirl ? 'Gun Girl' : isAimbot ? 'Aimbot' : isWarrior2 ? 'Warrior 2' : isWarrior ? 'Warrior' : isTentacle2 ? 'Tentacle Man 2' : isTentacle ? 'Tentacle Man' : isBoxer ? 'Boxer' : isMecca ? 'Mecca' : isCrag ? 'Crag' : isBubblegum2 ? 'Bubblegum 2' : isSpiderman ? 'Spider-Man' : isWhite2 ? 'Stickman Pro V2' : isLightning2 ? 'Lightning V2' : isDragon2 ? 'Drag On 2' : isQattara ? 'Qattara' : isCloner ? 'Cloner' : isMech ? 'Forge' : isSuperman ? 'Superman' : isLight ? 'Light' : isMaster ? 'Master' : isTitan ? 'Titan' : isBubblegum ? 'Bubblegum Girl' : isDragon ? 'Drag On' : isLightning ? 'Flash' : 'Stickman Pro',
+                color: isNarutoRage1 ? '#ef4444' : isNaruto ? '#f97316' : isWaterBoy ? '#0ea5e9' : isNova ? '#fde047' : isElemental ? '#f59e0b' : isGalaxyMan ? '#38bdf8' : isLegoMan3 ? '#fde047' : isLegoMan2 ? '#ef4444' : isLegoMan ? '#facc15' : isGangster ? '#f59e0b' : isMonkeyKing ? '#fbbf24' : isGunGirl ? '#cbd5e1' : isAimbot ? '#22d3ee' : isWarrior2 ? '#cbd5e1' : isWarrior ? '#cbd5e1' : isTentacle2 ? '#dc2626' : isTentacle ? '#10b981' : isBoxer ? '#ef4444' : isMecca ? '#22d3ee' : isCrag ? '#64748b' : isBubblegum2 ? '#f43f5e' : isSpiderman ? '#ef4444' : isWhite2 ? '#f8fafc' : isLightning2 ? '#38bdf8' : isDragon2 ? '#f97316' : isQattara ? '#e2e8f0' : isCloner ? '#10b981' : isMech ? '#f97316' : isSuperman ? '#2563eb' : isLight ? '#fef08a' : isMaster ? '#8b5cf6' : isTitan ? '#f59e0b' : isBubblegum ? '#ec4899' : isDragon ? '#ef4444' : isLightning ? '#ef4444' : '#ffffff',
+                specialty: isNarutoRage1 ? '1400 HP · All-Fours Beast Crawl · Chakra Arm & Ninja Storm Ults' : isNaruto ? '1250 HP · Shadow Clones, Rasengan, Sage Rasenshuriken & Kurama Bijuudama' : isWaterBoy ? '1200 HP · Full Water Arsenal · Tidal Wave, Whirlpool & Tsunami Cataclysm' : isNova ? '1250 HP · Continuous Flight · Blinding Starlight Fury · 3 Brutal Ults' : isElemental ? '1350 HP · Huge Boulder Attacks · Outer Earth Zoom Space Meteor (18s CD)' : isGalaxyMan ? '1200 HP · Cosmic Sovereign · 5 Ultimates & 2 Skins' : isLegoMan3 ? '1650 HP · Goofy OP Brawler · 12 Animated Expressions · 5 Mental Brick Contraption Ults' : isLegoMan2 ? '1300 HP · Spider-Man LEGO · Every Attack Web-Swings & Flips · +35% Rank XP & +50% Coins' : isLegoMan ? '1350 HP · Actual LEGO Minifigure · Brick-Building Weapon Ults' : isGangster ? '1350 HP · Pure Stickman Mob Boss · Smoking Blunt, Black Vans & Gang Homie Teaming' : isMonkeyKing ? '1150 HP · Spinning Ruyi Staff · Nimbus Flight · Airborne Catch Arts · 3 Ults' : isGunGirl ? '1150 HP · Zero VFX · Switch Pistols, AK-47 & RPG · 5 Gun/Nuke Ults' : isAimbot ? '1450 HP · Zero-Input Auto-Lock Dash · Strength Steal · High-Hit Grinder (14–32 Hit Ults)' : isWarrior2 ? '1550 HP · Zero VFX · Slow Crushing Hits & Longest Melee Ultimates' : isWarrior ? '1250 HP · Zero VFX · 6-Hit Martial Combos & Damage Stealing' : isTentacle2 ? '1400 HP · Iron-Spider 6-Waldo Armor · Partial Wall-Crawl · Billy Bounce & 4 Dynamic Stars (5 Ults)' : isTentacle ? '1250 HP · 6 Slimy Tentacles · Multi-Attack & 4 Ults' : isBoxer ? '1150 HP · Boxing Gloves · Bat Beatdown & Madness' : isMecca ? '1100 HP · Full-Body Tech Disassembly & 4 Ults' : isCrag ? '1500 HP · 2 Evades · 4 Massive Ultimates' : isBubblegum2 ? 'Stun Traps, Bubble-Cages & Mega-Bubble' : isSpiderman ? 'Web-Snare & 4 Ultimates' : isWhite2 ? 'Endless Combo Extensions & Kinetic Tether' : isLightning2 ? '1.34x Scale & Literal Cutscene Ultimates' : isDragon2 ? 'Full SVG Wyrm & Meteor Breath' : isQattara ? 'Twin Blades & Sword Waves' : isCloner ? 'Holo-Clones & Mirage Swaps' : isMech ? 'Big Robot & Ordnance' : isSuperman ? 'Levitation & 3 Ultimates' : isLight ? 'Gravity Planet & Solar Beams' : isMaster ? '5-Hit Combos & Aerial Minigun' : isTitan ? 'Colossal Health & Slam Throw' : isBubblegum ? 'Bubble Snipe' : isDragon ? 'Dragon Arts' : isLightning ? '3 Ultimates & Speedforce Blitz' : 'Martial Arts',
+                title: isNarutoRage1 ? 'One-Tailed Kyuubi Cloak · Feral Ninja Storm' : isNaruto ? 'Seventh Hokage · Hyperactive Knucklehead Ninja' : isWaterBoy ? 'Hydro-Tidal Prodigy · Full Water Arsenal' : isNova ? 'Wrathful Starlight Valkyrie' : isElemental ? 'Ancient Earth Colossus · Outer Earth Meteor' : isGalaxyMan ? 'Cosmic Starlight Sovereign · 5 Ultimates' : isLegoMan3 ? 'Audacity Incarnate · Master of Mental Brick Contraptions' : isLegoMan2 ? 'Spider-LEGO Acrobat · Rank & Coin Grinder' : isLegoMan ? 'Master Builder · Brick-Built Weapon Systems' : isGangster ? 'Syndicate Don · Vans, Crew Homies & Tommy-Gun Fire' : isMonkeyKing ? 'Great Sage, Equal of Heaven · Master of Ruyi Jingu Bang' : isGunGirl ? 'Switchable Human Arsenal · 5 Ultimates · Zero VFX' : isAimbot ? 'Cyber-Tactician Ascendant · Auto-Lock Multi-Hit Grinder' : isWarrior2 ? 'Dreadnought Warlord · Zero VFX · Marathon Melee' : isWarrior ? 'Relentless Iron-Knuckle Brawler · Zero VFX' : isTentacle2 ? 'Iron-Spider Tentacle Sovereign · 5 Ultimates' : isTentacle ? 'Six-Limbed Abyssal Horror · 4 Ultimates' : isBoxer ? 'Heavyweight Ring Champion' : isMecca ? 'Modular Living-Tech Combatant · 4 Ultimates' : isCrag ? 'Colossal SPG Rock Golem · 4 Ultimates' : isBubblegum2 ? 'Ultra-Sticky Stun Menace · 3 Ultimates' : isSpiderman ? 'Web-Slinging Acrobat · 4 Ultimates' : isWhite2 ? 'Apex Combo Sovereign · Endless Chain' : isLightning2 ? 'Apex Storm God · Cutscene Sovereign' : isDragon2 ? 'True Sovereign Wyrm' : isQattara ? 'Grandmaster Blade Sovereign' : isCloner ? 'Phantom Mirage & Holo-Duplicate Master' : isMech ? 'Heavy Ordnance & Mech Engineer' : isSuperman ? 'Man of Steel' : isLight ? 'Luminous Sovereign' : isMaster ? 'Grandmaster Specialist' : isTitan ? 'Colossal Health Taker' : isBubblegum ? 'Sweet Pop Prodigy' : isDragon ? 'Dragon Sovereign' : isLightning ? 'Scarlet Speedforce Sovereign' : 'Grandmaster Brawler',
+              },
           difficulty: diff,
         };
         opponentInfoRef.current = oppData;
@@ -29684,19 +29890,22 @@ export default function App() {
         setScreen('match');
 
         if (p2Ref.current) {
+          const oppCustom = aiCustom ?? null;
+          const oppPlayable = oppCustom ? oppCustom.m1SourceId : (playableId as CharacterId);
+          p2Ref.current.customBuild = oppCustom;
           p2Ref.current.name = botName;
           p2Ref.current.color = oppData.character.color;
-          p2Ref.current.characterId = playableId as CharacterId;
-          const oppHp = computeFighterMaxHp(playableId);
+          p2Ref.current.characterId = oppPlayable;
+          const oppHp = oppCustom ? computeCustomFighterMaxHp(oppCustom) : computeFighterMaxHp(oppPlayable);
           p2Ref.current.maxHp = oppHp;
           p2Ref.current.hp = oppHp;
           p2Ref.current.reset();
         }
         if (p1Ref.current) {
+          p1Ref.current.customBuild = customBuild;
           p1Ref.current.name = playerChar.name;
           p1Ref.current.color = playerChar.color;
-          p1Ref.current.characterId = charId;
-          const p1Hp = computeFighterMaxHp(charId);
+          p1Ref.current.characterId = playerBaseId;
           p1Ref.current.maxHp = p1Hp;
           p1Ref.current.hp = p1Hp;
           p1Ref.current.reset();
@@ -29959,6 +30168,7 @@ export default function App() {
         setScreen('match');
 
         if (p2Ref.current) {
+          p2Ref.current.customBuild = null;
           p2Ref.current.name = botName;
           p2Ref.current.color = oppData.character.color;
           p2Ref.current.characterId = playableId as CharacterId;
@@ -29968,10 +30178,10 @@ export default function App() {
           p2Ref.current.reset();
         }
         if (p1Ref.current) {
+          p1Ref.current.customBuild = customBuild;
           p1Ref.current.name = playerChar.name;
           p1Ref.current.color = playerChar.color;
-          p1Ref.current.characterId = charId;
-          const p1Hp = computeFighterMaxHp(charId);
+          p1Ref.current.characterId = playerBaseId;
           p1Ref.current.maxHp = p1Hp;
           p1Ref.current.hp = p1Hp;
           p1Ref.current.reset();
@@ -29999,7 +30209,7 @@ export default function App() {
   };
 
   const handleOpenRankedVote = useCallback(() => {
-    const opp = generateRandomOpponent(profileRef.current.rankId);
+    const opp = generateRandomOpponent(profileRef.current.rankId, shardWalletRef.current.builds);
     const special = rollRankedSpecialRival(retentionRef.current);
     if (special?.kind === 'nemesis') {
       const nemChar = PLAYABLE_CHARACTERS[special.nemesis.characterId as CharacterId];
@@ -30124,7 +30334,11 @@ export default function App() {
       dimensionsRef.current = { width: playableW, height: h };
 
       const opp = opponentInfoRef.current;
-      const playerChar = PLAYABLE_CHARACTERS[matchCharacterIdRef.current] || PLAYABLE_CHARACTERS.white;
+      const p1Custom = isCustomCharacterId(matchCharacterIdRef.current)
+        ? shardWalletRef.current.builds.find((b) => b.id === matchCharacterIdRef.current) || null
+        : null;
+      const playerChar = getFighterConfigForId(matchCharacterIdRef.current);
+      const p1BaseId = p1Custom ? p1Custom.m1SourceId : (playerChar.id as CharacterId);
       const wallM = getResponsiveWallMargin(playableW);
       const floorY = h - 160;
 
@@ -30135,29 +30349,48 @@ export default function App() {
           1,
           playerChar.name,
           true,
-          playerChar.id
+          p1BaseId
         );
+        p1Ref.current.customBuild = p1Custom;
+        if (p1Custom) {
+          const stats1 = computeCustomBuildStats(p1Custom);
+          p1Ref.current.maxHp = stats1.maxHp;
+          p1Ref.current.hp = stats1.maxHp;
+          p1Ref.current.maxEvadeCharges = stats1.evadeCharges;
+          p1Ref.current.evadeCharges = stats1.evadeCharges;
+        }
+        const oppCustom = opp.character.customBuild ?? null;
+        const oppBaseId = oppCustom ? oppCustom.m1SourceId : (opp.character.playableId || 'white');
         p2Ref.current = new Fighter(
           playableW * 0.78,
           opp.character.color,
           -1,
           opp.username,
           false,
-          opp.character.playableId || 'white'
+          oppBaseId
         );
-        const oppHp = computeFighterMaxHp(opp.character.playableId || 'white');
-        p2Ref.current.maxHp = oppHp;
-        p2Ref.current.hp = oppHp;
-        p1Ref.current.pos.y = p1Ref.current.characterId === 'superman' ? floorY - 28 : p1Ref.current.characterId === 'nova' ? floorY - 34 : floorY;
-        p2Ref.current.pos.y = p2Ref.current.characterId === 'superman' ? floorY - 28 : p2Ref.current.characterId === 'nova' ? floorY - 34 : floorY;
+        p2Ref.current.customBuild = oppCustom;
+        if (oppCustom) {
+          const stats2 = computeCustomBuildStats(oppCustom);
+          p2Ref.current.maxHp = stats2.maxHp;
+          p2Ref.current.hp = stats2.maxHp;
+          p2Ref.current.maxEvadeCharges = stats2.evadeCharges;
+          p2Ref.current.evadeCharges = stats2.evadeCharges;
+        } else {
+          const oppHp = computeFighterMaxHp(oppBaseId);
+          p2Ref.current.maxHp = oppHp;
+          p2Ref.current.hp = oppHp;
+        }
+        p1Ref.current.pos.y = !p1Ref.current.customBuild && p1Ref.current.characterId === 'superman' ? floorY - 28 : !p1Ref.current.customBuild && p1Ref.current.characterId === 'nova' ? floorY - 34 : floorY;
+        p2Ref.current.pos.y = !p2Ref.current.customBuild && p2Ref.current.characterId === 'superman' ? floorY - 28 : !p2Ref.current.customBuild && p2Ref.current.characterId === 'nova' ? floorY - 34 : floorY;
       } else {
         p1Ref.current.pos.x = Math.max(wallM, Math.min(playableW - wallM, p1Ref.current.pos.x));
         p2Ref.current.pos.x = Math.max(wallM, Math.min(playableW - wallM, p2Ref.current.pos.x));
         if (!p1Ref.current.isAirborne) {
-          p1Ref.current.pos.y = p1Ref.current.characterId === 'superman' ? floorY - 28 : p1Ref.current.characterId === 'nova' ? floorY - 34 : floorY;
+          p1Ref.current.pos.y = !p1Ref.current.customBuild && p1Ref.current.characterId === 'superman' ? floorY - 28 : !p1Ref.current.customBuild && p1Ref.current.characterId === 'nova' ? floorY - 34 : floorY;
         }
         if (!p2Ref.current.isAirborne) {
-          p2Ref.current.pos.y = p2Ref.current.characterId === 'superman' ? floorY - 28 : p2Ref.current.characterId === 'nova' ? floorY - 34 : floorY;
+          p2Ref.current.pos.y = !p2Ref.current.customBuild && p2Ref.current.characterId === 'superman' ? floorY - 28 : !p2Ref.current.customBuild && p2Ref.current.characterId === 'nova' ? floorY - 34 : floorY;
         }
       }
       cameraRef.current.x = playableW / 2;
@@ -30307,7 +30540,7 @@ export default function App() {
         proj.x += proj.vx * ts;
         proj.y += proj.vy * ts;
 
-        const opp = p1.characterId === 'bubblegum' ? p2 : p1;
+        const opp = (p1.characterId === 'bubblegum' || p1.customBuild?.farM1SourceId === 'bubblegum') ? p2 : p1;
         const dist = Math.hypot(opp.pos.x - proj.x, (opp.pos.y - 60) - proj.y);
 
         if (dist < proj.radius + 32 && !opp.isKO) {
@@ -30338,7 +30571,7 @@ export default function App() {
       // Update Bubblegum Pack Bomb (Ult 1)
       if (gumPackBombRef.current) {
         const pack = gumPackBombRef.current;
-        const opp = p1.characterId === 'bubblegum' ? p2 : p1;
+        const opp = (p1.characterId === 'bubblegum' || [p1.customBuild?.ult1Source, p1.customBuild?.ult2Source, p1.customBuild?.ult3Source, p1.customBuild?.ult4Source].some((u) => u?.charId === 'bubblegum')) ? p2 : p1;
 
         if (pack.state === 'flying') {
           pack.x += pack.vx * ts;
@@ -30466,7 +30699,7 @@ export default function App() {
           rock.y += rock.vy * ts;
           rock.angle += rock.rotationSpeed * ts;
 
-          const opp = p1.characterId === 'titan' ? p2 : p1;
+          const opp = (p1.characterId === 'titan' || p1.customBuild?.farM1SourceId === 'titan' || [p1.customBuild?.ult1Source, p1.customBuild?.ult2Source, p1.customBuild?.ult3Source, p1.customBuild?.ult4Source].some((u) => u?.charId === 'titan')) ? p2 : p1;
           const hitDist = Math.hypot(opp.pos.x - rock.x, (opp.pos.y - 60) - rock.y);
 
           if (hitDist < rock.radius + 35 && !opp.isKO) {
@@ -30609,7 +30842,7 @@ export default function App() {
       // Update Mech Aerial Carpet Bomber Drone (Ult 2)
       if (mechDroneStrikeRef.current) {
         const strike = mechDroneStrikeRef.current;
-        const opp = p1.characterId === 'mech' ? p2 : p1;
+        const opp = (p1.characterId === 'mech' || [p1.customBuild?.ult1Source, p1.customBuild?.ult2Source, p1.customBuild?.ult3Source, p1.customBuild?.ult4Source].some((u) => u?.charId === 'mech')) ? p2 : p1;
         strike.x += strike.dir * 8.5 * ts;
         strike.bombs.forEach((b) => {
           if (b.exploded) return;
@@ -34402,7 +34635,7 @@ export default function App() {
       // Render Bubblegum Pack Bomb (Ult 1)
       if (gumPackBombRef.current) {
         const pack = gumPackBombRef.current;
-        const opp = p1.characterId === 'bubblegum' ? p2 : p1;
+        const opp = (p1.characterId === 'bubblegum' || [p1.customBuild?.ult1Source, p1.customBuild?.ult2Source, p1.customBuild?.ult3Source, p1.customBuild?.ult4Source].some((u) => u?.charId === 'bubblegum')) ? p2 : p1;
 
         if (pack.state === 'flying') {
           drawGumPack(ctx, pack.x, pack.y, pack.angle, lowQ);
@@ -34947,11 +35180,11 @@ export default function App() {
       const scale = hudScaleRef.current;
       const hudY = Math.max(54, Math.round(66 * scale));
       const hudX = 14 * scale;
-      const playerChar = PLAYABLE_CHARACTERS[matchCharacterIdRef.current] || PLAYABLE_CHARACTERS.white;
+      const playerChar = getFighterConfigForId(matchCharacterIdRef.current);
       drawHealth(hudX, hudY, p1.hp, playerChar.color, playerChar.name.toUpperCase(), false, p1.maxHp, p1GhostHpRef.current);
       drawUltimate(hudX, hudY + (16 * scale), playerUltimateRef.current);
       drawEvadeCharges(hudX, hudY + (48 * scale), p1.evadeCharges, p1.evadeRechargeTimer, false, p1.maxEvadeCharges);
-      if (p1.characterId === 'mech') {
+      if (p1.characterId === 'mech' || p1.customBuild?.farM1SourceId === 'mech') {
         const cdY = hudY + 64 * scale;
         const cdReady = p1.grenadeCooldown <= 0;
         const secsLeft = Math.ceil(p1.grenadeCooldown / 60);
@@ -36417,6 +36650,7 @@ export default function App() {
   const handleResetProfile = useCallback(() => {
     const clean = resetProfile();
     const cleanRetention = resetRetentionState();
+    const cleanWallet = resetShardWallet();
     resetUnlockedCharacters();
     resetTrainingTrials();
     setSelectedCharacterId('white');
@@ -36426,11 +36660,25 @@ export default function App() {
     profileRef.current = clean;
     setRetention(cleanRetention);
     retentionRef.current = cleanRetention;
+    setShardWallet(cleanWallet);
+    shardWalletRef.current = cleanWallet;
     showFloatingText('RANKS & PROGRESS RESET!');
   }, [showFloatingText]);
 
-  const activeChar = PLAYABLE_CHARACTERS[matchCharacterId] || PLAYABLE_CHARACTERS.white;
-  const activeTheme = getFighterTheme(activeChar);
+  const activeCustomBuild = isCustomCharacterId(matchCharacterId)
+    ? shardWallet.builds.find((b) => b.id === matchCharacterId) || null
+    : null;
+  const activeChar = activeCustomBuild
+    ? resolveCustomCharacterConfig(activeCustomBuild)
+    : PLAYABLE_CHARACTERS[matchCharacterId as CharacterId] || PLAYABLE_CHARACTERS.white;
+  const activeTheme = activeCustomBuild
+    ? {
+        primary: activeCustomBuild.primaryColor,
+        secondary: activeCustomBuild.accentColor,
+        glow: `${activeCustomBuild.primaryColor}88`,
+        textOnPrimary: '#09090b',
+      }
+    : getFighterTheme(activeChar as CharacterConfig);
   const getUltBtnPresentation = (isReady: boolean) => ({
     className: isReady && qualityConfig.allowGlow ? 'animate-ult-ready opacity-100' : isReady ? 'opacity-100' : 'opacity-70',
     style: isReady
@@ -36481,6 +36729,8 @@ export default function App() {
         <Homepage
           profile={profile}
           selectedCharacterId={selectedCharacterId}
+          shardWallet={shardWallet}
+          onOpenCharacterBuilder={() => setScreen('character_builder')}
           rightDeadZonePx={rightDeadZonePx}
           isNarrowSafeArea={isNarrowSafeArea}
           isFullscreen={isFullscreen}
@@ -36532,10 +36782,83 @@ export default function App() {
         />
       )}
 
+      {!isLoading && screen === 'character_builder' && (
+        <CharacterBuilderScreen
+          wallet={shardWallet}
+          userCoins={profile.coins}
+          rightDeadZonePx={rightDeadZonePx}
+          onUnlockBuilder={() => {
+            const res = unlockBuilderWithPurpleShards(shardWalletRef.current);
+            if (res.unlocked) {
+              shardWalletRef.current = res.wallet;
+              setShardWallet(res.wallet);
+              showFloatingText('CHARACTER BUILDER UNLOCKED!');
+            }
+            return { unlocked: res.unlocked, reason: res.reason };
+          }}
+          onUnlockExtraSlot={() => {
+            const res = unlockExtraCustomSlot(shardWalletRef.current, profileRef.current.coins);
+            if (res.success) {
+              shardWalletRef.current = res.wallet;
+              setShardWallet(res.wallet);
+              setProfile((prev) => {
+                const updated = { ...prev, coins: res.remainingCoins };
+                saveProfile(updated);
+                profileRef.current = updated;
+                return updated;
+              });
+              showFloatingText('NEW FIGHTER SLOT UNLOCKED!');
+            }
+            return { success: res.success, reason: res.reason };
+          }}
+          onCraftBlueprint={(charId) => {
+            const res = craftBlueprintPiece(shardWalletRef.current, charId);
+            if (res.crafted) {
+              shardWalletRef.current = res.wallet;
+              setShardWallet(res.wallet);
+              showFloatingText(`${PLAYABLE_CHARACTERS[charId]?.name?.toUpperCase() || charId} PIECE CRAFTED!`);
+            }
+            return { crafted: res.crafted, reason: res.reason };
+          }}
+          onSaveBuild={(build) => {
+            const nextWallet = upsertCustomBuild(shardWalletRef.current, build);
+            shardWalletRef.current = nextWallet;
+            setShardWallet(nextWallet);
+            showFloatingText(`${build.name.toUpperCase()} SAVED!`);
+          }}
+          onCompleteTutorial={() => {
+            const nextWallet = markBuilderTutorialCompleted(shardWalletRef.current);
+            shardWalletRef.current = nextWallet;
+            setShardWallet(nextWallet);
+          }}
+          onPlayMatch={(customId) => {
+            const quickConfig = { type: 'quick' as const, difficulty: 'medium' as const, mapId: 'classic' as const };
+            setSelectedCharacterId(customId);
+            saveSelectedCharacter(customId);
+            setPendingMatch(quickConfig);
+            matchCharacterIdRef.current = customId;
+            setMatchCharacterId(customId);
+            launchMatchWithChar(customId, quickConfig);
+          }}
+          onTrain={(customId) => {
+            const trainConfig = { type: 'training' as const, trainingMode: 'dummy' as const, difficulty: 'medium' as const, mapId: 'classic' as const };
+            setSelectedCharacterId(customId);
+            saveSelectedCharacter(customId);
+            setPendingMatch(trainConfig);
+            matchCharacterIdRef.current = customId;
+            setMatchCharacterId(customId);
+            launchMatchWithChar(customId, trainConfig);
+          }}
+          onBack={() => setScreen('home')}
+        />
+      )}
+
       {screen === 'character_select' && (
         <CharacterSelectScreen
           initialCharacterId={pendingMatch?.type === 'training' ? matchCharacterId : selectedCharacterId}
           selectedGalaxySkin={galaxySkin}
+          customBuilds={shardWallet.builds}
+          onOpenBuilder={() => setScreen('character_builder')}
           matchType={pendingMatch?.type || 'ranked'}
           selectedMapId={pendingMatch?.mapId ?? activeMapId}
           onTrainingMapChange={(nextMapId) => {
@@ -36567,7 +36890,10 @@ export default function App() {
           }}
           onConfirm={(charId) => {
             const unlocked = getUnlockedCharacters();
-            const isOwned = unlocked.includes(charId) || PLAYABLE_CHARACTERS[charId]?.isFree;
+            const isOwned =
+              isCustomCharacterId(charId) ||
+              unlocked.includes(charId as CharacterId) ||
+              PLAYABLE_CHARACTERS[charId as CharacterId]?.isFree;
             if (isOwned) {
               setSelectedCharacterId(charId);
               saveSelectedCharacter(charId);
@@ -36969,7 +37295,9 @@ export default function App() {
               }}
               onPointerCancel={() => setKey('ultimate1', false)}
             >
-              {activeChar.id === 'narutokurama'
+              {activeCustomBuild
+                ? activeChar.ultimates.ult1.name.slice(0, 10).toUpperCase()
+                : activeChar.id === 'narutokurama'
                 ? 'FANG [C]'
                 : activeChar.id === 'narutorage1'
                 ? 'VERMILION'
@@ -37065,7 +37393,9 @@ export default function App() {
               }}
               onPointerCancel={() => setKey('ultimate2', false)}
             >
-              {activeChar.id === 'narutokurama'
+              {activeCustomBuild
+                ? activeChar.ultimates.ult2.name.slice(0, 10).toUpperCase()
+                : activeChar.id === 'narutokurama'
                 ? 'PLANET [V]'
                 : activeChar.id === 'narutorage1'
                 ? 'ARM SLAM'
@@ -37168,7 +37498,9 @@ export default function App() {
                 }}
                 onPointerCancel={() => setKey('ultimate3', false)}
               >
-                {activeChar.id === 'narutokurama'
+                {activeCustomBuild
+                  ? (activeChar.ultimates.ult3?.name || 'ULT 3').slice(0, 10).toUpperCase()
+                  : activeChar.id === 'narutokurama'
                   ? 'VOLLEY [B]'
                   : activeChar.id === 'narutorage1'
                   ? 'FRENZY'
@@ -37262,7 +37594,9 @@ export default function App() {
                 }}
                 onPointerCancel={() => setKey('ultimate4', false)}
               >
-                {activeChar.id === 'narutokurama' ? 'COLOS [N]' : activeChar.id === 'narutorage1' ? 'RAMPAGE' : activeChar.id === 'naruto' ? 'KURAMA' : activeChar.id === 'beachdude' ? 'METEOR [N]' : activeChar.id === 'warrior' ? 'SKY SLAM' : activeChar.id === 'aimbot' ? '32-ORBIT' : activeChar.id === 'galaxyman' ? 'ASTRAL' : activeChar.id === 'legoman' ? 'WEAPON SYS' : activeChar.id === 'legoman2' ? 'SPDR-VERSE' : activeChar.id === 'legoman3' ? 'MEGA TRAIN' : activeChar.id === 'gangster' ? 'VAN SWARM' : activeChar.id === 'monkeyking2' ? 'NIRVANA' : activeChar.id === 'monkeyking' ? '72 CLONES' : activeChar.id === 'gungirl' ? 'GUNSHIP' : activeChar.id === 'tentacle2' ? 'ORBIT DRP' : activeChar.id === 'tentacle' ? 'ABYSS CAGE' : activeChar.id === 'mecca' ? 'OMEGA VRTX' : activeChar.id === 'crag' ? 'METEOR' : 'SYMBIOTE'}
+                {activeCustomBuild
+                  ? (activeChar.ultimates.ult4?.name || 'ULT 4').slice(0, 10).toUpperCase()
+                  : activeChar.id === 'narutokurama' ? 'COLOS [N]' : activeChar.id === 'narutorage1' ? 'RAMPAGE' : activeChar.id === 'naruto' ? 'KURAMA' : activeChar.id === 'beachdude' ? 'METEOR [N]' : activeChar.id === 'warrior' ? 'SKY SLAM' : activeChar.id === 'aimbot' ? '32-ORBIT' : activeChar.id === 'galaxyman' ? 'ASTRAL' : activeChar.id === 'legoman' ? 'WEAPON SYS' : activeChar.id === 'legoman2' ? 'SPDR-VERSE' : activeChar.id === 'legoman3' ? 'MEGA TRAIN' : activeChar.id === 'gangster' ? 'VAN SWARM' : activeChar.id === 'monkeyking2' ? 'NIRVANA' : activeChar.id === 'monkeyking' ? '72 CLONES' : activeChar.id === 'gungirl' ? 'GUNSHIP' : activeChar.id === 'tentacle2' ? 'ORBIT DRP' : activeChar.id === 'tentacle' ? 'ABYSS CAGE' : activeChar.id === 'mecca' ? 'OMEGA VRTX' : activeChar.id === 'crag' ? 'METEOR' : 'SYMBIOTE'}
               </button>
               );
             })()}
@@ -37513,6 +37847,7 @@ export default function App() {
       <CharacterInfoModal
         isOpen={showCharInfo}
         activeCharacterId={matchCharacterId}
+        customBuilds={shardWallet.builds}
         rightDeadZonePx={rightDeadZonePx}
         onClose={() => setShowCharInfo(false)}
       />
@@ -37544,6 +37879,16 @@ export default function App() {
             opponentName={opponentInfo.username}
             opponentRank={opponentInfo.botRank}
             characterId={matchCharacterId}
+            purpleShardsEarned={postMatchResult.purpleShardsEarned}
+            diamondShardsEarned={postMatchResult.diamondShardsEarned}
+            blueprintDroppedId={postMatchResult.blueprintDroppedId}
+            totalPurpleShards={shardWallet.purpleShards}
+            totalDiamondShards={shardWallet.diamondShards}
+            builderUnlocked={shardWallet.builderUnlocked}
+            onOpenBuilder={() => {
+              setShowPostMatch(false);
+              setScreen('character_builder');
+            }}
             styleInfo={postMatchResult.styleInfo}
             styleBonusCoins={postMatchResult.styleBonusCoins}
             microBonuses={postMatchResult.microBonuses}
@@ -37602,7 +37947,7 @@ export default function App() {
         tiePriority={rankedVoteTiePriority}
         rightDeadZonePx={rightDeadZonePx}
         onConfirmMap={(result) => {
-          const opp = rankedVoteOpponent || generateRandomOpponent(profileRef.current.rankId);
+          const opp = rankedVoteOpponent || generateRandomOpponent(profileRef.current.rankId, shardWalletRef.current.builds);
           advanceRankedVoteMatchIndex();
           setShowRankedMapVote(false);
           openCharSelectBeforeMatch({
