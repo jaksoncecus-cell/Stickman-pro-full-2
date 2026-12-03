@@ -1797,8 +1797,8 @@ export const Homepage: React.FC<HomepageProps> = ({
                       </div>
                       <div className="text-[10.5px] font-num text-amber-100 truncate">
                         {legoSpeedUnlocked
-                          ? 'Unlocked · LEGO + Flash Speedforce (1,320 HP)'
-                          : `LEGO + Flash Hybrid · ${PLAYABLE_CHARACTERS.legomanspeed.price.toLocaleString()} C`}
+                          ? 'Unlocked · 10-Hit Speed-Brick Master (1,320 HP)'
+                          : `10-Hit Speed-Brick Master · ${PLAYABLE_CHARACTERS.legomanspeed.price.toLocaleString()} C`}
                       </div>
                     </div>
                   </div>

@@ -416,7 +416,7 @@ export const CharacterInfoModal: React.FC<CharacterInfoModalProps> = ({
                   {char.id === 'legomanspeed' && <Blocks className="w-3.5 h-3.5 text-[#F5CD2F]" />}
                   {char.id === 'beachdude' && !isLegoLive && <Waves className="w-3 h-3 text-amber-300" />}
                   {char.id === 'legomanspeed'
-                    ? 'LEGO UNIVERSE S2 · FLASH-FORGED FIGHTER'
+                    ? 'LEGO UNIVERSE S2 · 10-HIT SPEED-BRICK MASTER'
                     : char.id === 'beachdude'
                     ? 'SUMMER WIND CH.1 EVENT FIGHTER'
                     : `COMBAT DOSSIER · ${char.difficulty.toUpperCase()} DIFFICULTY`}

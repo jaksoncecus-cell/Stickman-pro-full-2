@@ -259,7 +259,7 @@ test('Bot difficulty selection heavily prioritizes high-damage powerhouse charac
 test('God difficulty plans one-shot combos (M1 chain -> extender/uppercut -> kill ult) for every playable character', () => {
   for (const id of ALL_BOT_CHARACTER_IDS) {
     const maxHits = getCharacterMaxComboHits(id);
-    assert.ok(maxHits >= 3 && maxHits <= 6, `Invalid maxComboHits for ${id}: ${maxHits}`);
+    assert.ok(maxHits >= 3 && maxHits <= 10, `Invalid maxComboHits for ${id}: ${maxHits}`);
 
     const killUlt = getCharacterKillComboUlt(id, true);
     assert.ok(/^ultimate_[1-8]$/.test(killUlt), `Invalid kill ult for ${id}: ${killUlt}`);

@@ -3362,34 +3362,64 @@ export function calculateHitReaction(reactionType: string, fromDir: number): Hit
     color = '#ef4444';
     isHeavy = true;
   } else if (reactionType === 'legospeed_hit_1') {
-    velX = fromDir * 4;
+    velX = fromDir * 3;
     velY = 0;
-    damage = 12;
+    damage = 8;
     color = '#F5CD2F';
     isHeavy = false;
   } else if (reactionType === 'legospeed_hit_2') {
-    velX = fromDir * 5;
+    velX = fromDir * 3.5;
     velY = -1;
-    damage = 14;
-    color = '#ef4444';
+    damage = 9;
+    color = '#D01012';
     isHeavy = false;
   } else if (reactionType === 'legospeed_hit_3') {
-    velX = fromDir * 7;
+    velX = fromDir * 4;
     velY = -2;
-    damage = 18;
-    color = '#F5CD2F';
+    damage = 10;
+    color = '#38bdf8';
     isHeavy = false;
   } else if (reactionType === 'legospeed_hit_4') {
-    velX = fromDir * 24;
-    velY = -6;
-    damage = 24;
+    velX = fromDir * 4.5;
+    velY = -1.5;
+    damage = 11;
+    color = '#F5CD2F';
+    isHeavy = false;
+  } else if (reactionType === 'legospeed_hit_5') {
+    velX = fromDir * 5;
+    velY = -3;
+    damage = 13;
+    color = '#f97316';
+    isHeavy = true;
+  } else if (reactionType === 'legospeed_hit_6') {
+    velX = fromDir * 4.5;
+    velY = -1.5;
+    damage = 14;
+    color = '#22d3ee';
+    isHeavy = false;
+  } else if (reactionType === 'legospeed_hit_7') {
+    velX = fromDir * 5;
+    velY = -3.5;
+    damage = 16;
+    color = '#F5CD2F';
+    isHeavy = false;
+  } else if (reactionType === 'legospeed_hit_8') {
+    velX = fromDir * 6;
+    velY = -3;
+    damage = 18;
+    color = '#fb923c';
+    isHeavy = true;
+  } else if (reactionType === 'legospeed_hit_9') {
+    velX = fromDir * 8.5;
+    velY = -5;
+    damage = 21;
     color = '#38bdf8';
     isHeavy = true;
-  } else if (reactionType === 'legospeed_hit_5') {
-    velX = fromDir * 42;
-    velY = -9;
-    damage = 32;
-    color = '#ef4444';
+  } else if (reactionType === 'legospeed_hit_10') {
+    velX = fromDir * 46;
+    velY = -12;
+    damage = 30;
+    color = '#D01012';
     isHeavy = true;
   } else if (reactionType === 'legospeed_far_bolt') {
     velX = fromDir * 26;
@@ -3403,41 +3433,53 @@ export function calculateHitReaction(reactionType: string, fromDir: number): Hit
     damage = 28;
     color = '#F5CD2F';
     isHeavy = true;
-  } else if (reactionType === 'legospeed_ult1_cannon') {
-    velX = fromDir * 48;
-    velY = -16;
-    damage = 145;
+  } else if (reactionType === 'legospeed_ult1_tick') {
+    velX = fromDir * 4;
+    velY = -2;
+    damage = 18;
+    color = '#38bdf8';
+    isHeavy = false;
+  } else if (reactionType === 'legospeed_ult1_rail_finish') {
+    velX = fromDir * 52;
+    velY = -18;
+    damage = 83;
     color = '#F5CD2F';
     isHeavy = true;
-  } else if (reactionType === 'legospeed_ult2_slash') {
-    velX = fromDir * 3;
+  } else if (reactionType === 'legospeed_ult2_clone_hit') {
+    velX = fromDir * 2.5;
+    velY = -2;
+    damage = 16;
+    color = '#D01012';
+    isHeavy = false;
+  } else if (reactionType === 'legospeed_ult2_dome_burst') {
+    velX = fromDir * 38;
+    velY = -28;
+    damage = 90;
+    color = '#38bdf8';
+    isHeavy = true;
+  } else if (reactionType === 'legospeed_ult3_piston') {
+    velX = fromDir * 3.5;
     velY = -1.5;
-    damage = 21;
-    color = '#ef4444';
-    isHeavy = true;
-  } else if (reactionType === 'legospeed_ult2_crater') {
-    velX = fromDir * 36;
-    velY = -24;
-    damage = 78;
-    color = '#F5CD2F';
-    isHeavy = true;
-  } else if (reactionType === 'legospeed_ult3_tick') {
-    velX = fromDir * 1.5;
-    velY = -2.5;
     damage = 18;
     color = '#F5CD2F';
     isHeavy = false;
-  } else if (reactionType === 'legospeed_ult3_finish') {
-    velX = fromDir * 46;
-    velY = -22;
-    damage = 95;
-    color = '#ef4444';
-    isHeavy = true;
-  } else if (reactionType === 'legospeed_ult4_punch') {
-    velX = fromDir * 60;
+  } else if (reactionType === 'legospeed_ult3_mech_slam') {
+    velX = fromDir * 48;
     velY = -24;
-    damage = 215;
-    color = '#ffffff';
+    damage = 102;
+    color = '#D01012';
+    isHeavy = true;
+  } else if (reactionType === 'legospeed_ult4_ring_tick') {
+    velX = fromDir * 1.5;
+    velY = -3;
+    damage = 20;
+    color = '#38bdf8';
+    isHeavy = false;
+  } else if (reactionType === 'legospeed_ult4_monolith_crush') {
+    velX = fromDir * 62;
+    velY = -26;
+    damage = 150;
+    color = '#F5CD2F';
     isHeavy = true;
   }
 
@@ -3684,10 +3726,10 @@ export function applyHorizontalFriction(velX: number, state: string, isAirborne:
     state === 'beachdude_ult3_tsunami' ||
     state === 'beachdude_ult4_meteor' ||
     state === 'far_m1_legospeed' ||
-    state === 'legospeed_ult1_cannon' ||
-    state === 'legospeed_ult2_mirage' ||
-    state === 'legospeed_ult3_vortex' ||
-    state === 'legospeed_ult4_infinite' ||
+    state === 'legospeed_ult1_rail' ||
+    state === 'legospeed_ult2_dome' ||
+    state === 'legospeed_ult3_mech' ||
+    state === 'legospeed_ult4_monolith' ||
     state === 'tentacle2_ult3_webmatrix' ||
     state === 'tentacle2_ult4_orbitaldrop' ||
     state === 'far_m1_naruto' ||

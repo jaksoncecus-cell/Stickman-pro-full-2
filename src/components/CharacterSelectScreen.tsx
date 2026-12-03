@@ -420,34 +420,38 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
       }
 
       if (selectedChar.id === 'legomanspeed') {
-        const cycle = frame % 220;
+        const cycle = frame % 250;
         const previewState =
-          cycle < 40
+          cycle < 38
             ? 'idle'
-            : cycle < 78
+            : cycle < 74
             ? 'run'
-            : cycle < 102
-            ? 'punch_1'
-            : cycle < 126
+            : cycle < 96
             ? 'punch_3'
-            : cycle < 152
+            : cycle < 118
             ? 'punch_5'
-            : cycle < 180
+            : cycle < 140
+            ? 'punch_8'
+            : cycle < 166
+            ? 'punch_10'
+            : cycle < 194
             ? 'uppercut'
-            : 'legospeed_ult1_cannon';
+            : 'legospeed_ult3_mech';
         const stateFrame =
           previewState === 'run'
-            ? cycle - 40
-            : previewState === 'punch_1'
-            ? cycle - 78
+            ? cycle - 38
             : previewState === 'punch_3'
-            ? cycle - 102
+            ? cycle - 74
             : previewState === 'punch_5'
-            ? cycle - 126
+            ? cycle - 96
+            : previewState === 'punch_8'
+            ? cycle - 118
+            : previewState === 'punch_10'
+            ? cycle - 140
             : previewState === 'uppercut'
-            ? cycle - 152
-            : previewState === 'legospeed_ult1_cannon'
-            ? cycle - 180
+            ? cycle - 166
+            : previewState === 'legospeed_ult3_mech'
+            ? cycle - 194
             : frame;
         ctx.save();
         ctx.translate(centerX, centerY + 68);

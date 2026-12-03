@@ -3574,6 +3574,10 @@ export default function App() {
           'l2_ult3_cutscene',
           'l2_ult3_nova',
           'punch_6',
+          'punch_7',
+          'punch_8',
+          'punch_9',
+          'punch_10',
           'far_m1_white2',
           'white2_ground_bounce',
           'white2_ult1',
@@ -3713,10 +3717,10 @@ export default function App() {
           'narutokurama_ult7_cataclysm',
           'narutokurama_ult8_ashura',
           'far_m1_legospeed',
-          'legospeed_ult1_cannon',
-          'legospeed_ult2_mirage',
-          'legospeed_ult3_vortex',
-          'legospeed_ult4_infinite',
+          'legospeed_ult1_rail',
+          'legospeed_ult2_dome',
+          'legospeed_ult3_mech',
+          'legospeed_ult4_monolith',
         ].includes(this.state)
       ) {
         this.state = 'idle';
@@ -3881,7 +3885,7 @@ export default function App() {
       }
 
       // Allow attack-canceling into Breakout Evade (or Stickman Pro V2's FREE Flow Phantom Step combo-extender!)
-      const isAttacking = ['punch_1', 'punch_2', 'punch_3', 'punch_4', 'punch_5', 'punch_6', 'kick_4', 'uppercut', 'slam_down', 'white2_ground_bounce', 'far_m1_warrior', 'warrior_ground_bounce', 'far_m1_warrior2', 'warrior2_ground_bounce', 'aimbot_ground_bounce', 'far_m1_gungirl', 'far_m1_monkeyking', 'monkeyking_fly_spin', 'far_m1_monkeyking2', 'monkeyking2_acro_dive', 'far_m1_legoman2', 'far_m1_legoman3', 'far_m1_legospeed', 'far_m1_gangster', 'far_m1_nova', 'far_m1_waterboy', 'far_m1_beachdude', 'far_m1_naruto', 'far_m1_narutorage1', 'far_m1_narutokurama'].includes(this.state);
+      const isAttacking = ['punch_1', 'punch_2', 'punch_3', 'punch_4', 'punch_5', 'punch_6', 'punch_7', 'punch_8', 'punch_9', 'punch_10', 'kick_4', 'uppercut', 'slam_down', 'white2_ground_bounce', 'far_m1_warrior', 'warrior_ground_bounce', 'far_m1_warrior2', 'warrior2_ground_bounce', 'aimbot_ground_bounce', 'far_m1_gungirl', 'far_m1_monkeyking', 'monkeyking_fly_spin', 'far_m1_monkeyking2', 'monkeyking2_acro_dive', 'far_m1_legoman2', 'far_m1_legoman3', 'far_m1_legospeed', 'far_m1_gangster', 'far_m1_nova', 'far_m1_waterboy', 'far_m1_beachdude', 'far_m1_naruto', 'far_m1_narutorage1', 'far_m1_narutokurama'].includes(this.state);
       const flowOpp = p2Ref.current;
       const canWhite2FlowStep =
         this.characterId === 'white2' &&
@@ -3979,6 +3983,10 @@ export default function App() {
         'punch_4',
         'punch_5',
         'punch_6',
+        'punch_7',
+        'punch_8',
+        'punch_9',
+        'punch_10',
         'kick_4',
         'uppercut',
         'slam_down',
@@ -4174,10 +4182,10 @@ export default function App() {
         'narutokurama_ult7_cataclysm',
         'narutokurama_ult8_ashura',
         'far_m1_legospeed',
-        'legospeed_ult1_cannon',
-        'legospeed_ult2_mirage',
-        'legospeed_ult3_vortex',
-        'legospeed_ult4_infinite',
+        'legospeed_ult1_rail',
+        'legospeed_ult2_dome',
+        'legospeed_ult3_mech',
+        'legospeed_ult4_monolith',
       ].includes(this.state);
 
       if (isBusy) return;
@@ -4518,6 +4526,10 @@ export default function App() {
         'punch_4',
         'punch_5',
         'punch_6',
+        'punch_7',
+        'punch_8',
+        'punch_9',
+        'punch_10',
         'kick_4',
         'uppercut',
         'dash',
@@ -4703,10 +4715,10 @@ export default function App() {
         'narutokurama_ult7_cataclysm',
         'narutokurama_ult8_ashura',
         'far_m1_legospeed',
-        'legospeed_ult1_cannon',
-        'legospeed_ult2_mirage',
-        'legospeed_ult3_vortex',
-        'legospeed_ult4_infinite',
+        'legospeed_ult1_rail',
+        'legospeed_ult2_dome',
+        'legospeed_ult3_mech',
+        'legospeed_ult4_monolith',
       ].includes(this.state);
       if (isBusy) return;
 
@@ -5832,13 +5844,13 @@ export default function App() {
         }
       } else if (charId === 'legomanspeed') {
         if (isUlt4 && opp) {
-          this.executeLegoSpeedUlt4InfinitePunch(opp);
+          this.executeLegoSpeedUlt4OmegaMonolith(opp);
         } else if (isUlt3 && opp) {
-          this.executeLegoSpeedUlt3BrickTornado(opp);
+          this.executeLegoSpeedUlt3MechOverdrive(opp);
         } else if (isUlt2 && opp) {
-          this.executeLegoSpeedUlt2MirageBlitz(opp);
-        } else {
-          this.executeLegoSpeedUlt1VoltCannon();
+          this.executeLegoSpeedUlt2CloneDome(opp);
+        } else if (opp) {
+          this.executeLegoSpeedUlt1HyperRail(opp);
         }
       } else if (charId === 'naruto') {
         if (isUlt4 && opp) {
@@ -7466,11 +7478,12 @@ export default function App() {
           }
         }
 
-        // Lego Man Speed Far M1: Speed-Brick Volt Blitz (> 130px, 1.03s CD)
+        // Lego Man Speed Far M1: Speed-Brick Volt Blitz (> 130px when not mid-combo, 1.03s CD)
         if (this.characterId === 'legomanspeed') {
           const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
           const dist = opp ? Math.abs(opp.pos.x - this.pos.x) : 0;
-          if (dist > 130) {
+          const midCombo = this.comboIndex > 0 && this.comboTimer > 0 && dist <= 210;
+          if (!midCombo && dist > 130) {
             if (this.farM1Cooldown <= 0) {
               if (opp && !opp.isKO) this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
               this.state = 'far_m1_legospeed';
@@ -8936,6 +8949,25 @@ export default function App() {
             thickness: 12,
           });
         }
+      } else if (this.characterId === 'legomanspeed' && this.state.startsWith('punch')) {
+        const stepIdx = Number(this.state.replace('punch_', '')) || 1;
+        const spec = getLegoSpeedComboStepSpec(stepIdx);
+        this.vel.x = this.dir * spec.lungeVelX;
+        const isKick = stepIdx === 3 || stepIdx === 5 || stepIdx === 9;
+        legoSpeedVfxRef.current.slashes.push({
+          x: this.pos.x + this.dir * (isKick ? 34 : 28),
+          y: this.pos.y - (stepIdx === 3 ? 26 : stepIdx === 5 || stepIdx === 9 ? 54 : 62),
+          dir: this.dir,
+          radius: stepIdx === 10 ? 74 : 44 + stepIdx * 2.5,
+          startAngle: stepIdx % 2 === 0 ? -1.15 : -0.75,
+          endAngle: stepIdx % 2 === 0 ? 0.85 : 1.05,
+          life: stepIdx === 10 ? 18 : 11,
+          maxLife: stepIdx === 10 ? 18 : 11,
+          color: spec.accentColor,
+          secondaryColor: stepIdx >= 8 ? '#ffffff' : '#F5CD2F',
+          lineWidth: stepIdx === 10 ? 12 : stepIdx >= 7 ? 8 : 6,
+          withStuds: stepIdx >= 4,
+        });
       }
 
       if (type === 'dash') {
@@ -10993,27 +11025,42 @@ export default function App() {
               }
             } else if (this.characterId === 'legomanspeed' && legoSpeedSpecForHit) {
               reactionType = legoSpeedSpecForHit.damageType;
-              const isBigHit = this.state === 'punch_5' || this.state === 'punch_4' || this.state === 'uppercut';
+              const isBigHit =
+                this.state === 'punch_5' ||
+                this.state === 'punch_8' ||
+                this.state === 'punch_9' ||
+                this.state === 'punch_10' ||
+                this.state === 'uppercut';
               screenShakeRef.current = Math.max(screenShakeRef.current, legoSpeedSpecForHit.screenShake);
               if (this.state === 'punch_5') {
-                showFloatingText('MACH-10 BRICK BOOM PALM!');
-                targetTimeScaleRef.current = 0.22;
-                setTimeout(() => (targetTimeScaleRef.current = 1.0), 120);
+                showFloatingText('5-HIT AXLE WHEEL!');
+              } else if (this.state === 'punch_8') {
+                showFloatingText('8-HIT SEPARATOR SCISSOR!');
+              } else if (this.state === 'punch_10') {
+                showFloatingText('10-HIT MASTER-CLUTCH OVERDRIVE!');
+                targetTimeScaleRef.current = 0.2;
+                setTimeout(() => (targetTimeScaleRef.current = 1.0), 140);
+                legoSpeedVfxRef.current.impacts.push({
+                  x: opp.pos.x,
+                  y: opp.pos.y - 58,
+                  dir: this.dir,
+                  life: 24,
+                  maxLife: 24,
+                  radius: 138,
+                  color: '#D01012',
+                });
               }
+              const brickColor =
+                'accentColor' in legoSpeedSpecForHit ? legoSpeedSpecForHit.accentColor : '#F5CD2F';
               spawnLegoSpeedBrickExplosion(
                 legoSpeedVfxRef.current,
                 opp.pos.x,
                 opp.pos.y - 58,
                 this.dir,
-                isBigHit ? 14 : 7,
+                this.state === 'punch_10' ? 18 : isBigHit ? 11 : 6,
                 isBigHit
               );
-              triggerImpact(
-                opp.pos.x,
-                opp.pos.y - 60,
-                this.state === 'punch_5' ? '#D01012' : '#F5CD2F',
-                isBigHit
-              );
+              triggerImpact(opp.pos.x, opp.pos.y - 60, brickColor, isBigHit);
             } else if (this.characterId === 'naruto') {
               if (this.state === 'punch_1') reactionType = 'naruto_taijutsu_1';
               else if (this.state === 'punch_2') reactionType = 'naruto_taijutsu_2';
@@ -22373,295 +22420,403 @@ export default function App() {
       }, 740);
     }
 
-    // Lego Man Speed Ultimate 1 (Key C): Volt Brick Cannon
-    executeLegoSpeedUlt1VoltCannon() {
+    // Lego Man Speed Ultimate 1 (Key C): Hyper-Rail Brick Accelerator
+    executeLegoSpeedUlt1HyperRail(opp: Fighter) {
       this.comboIndex = 0;
-      this.state = 'legospeed_ult1_cannon';
-      this.animFrame = 0;
-      this.invulnerableTimer = 85;
-      showFloatingText('VOLT BRICK CANNON!');
-      targetTimeScaleRef.current = 0.25;
-      screenShakeRef.current = 20;
-      spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, this.pos.x, this.pos.y - 56, this.dir, 10, true);
-
-      setTimeout(() => {
-        if (this.isKO) return;
-        this.state = 'legospeed_ult1_cannon';
-        this.animFrame = 0;
-        screenShakeRef.current = 60;
-        targetTimeScaleRef.current = 0.08;
-        setTimeout(() => (targetTimeScaleRef.current = 1.0), 300);
-
-        const { width } = dimensionsRef.current;
-        const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
-
-        legoSpeedVfxRef.current.cannons.push({
-          x1: this.pos.x + this.dir * 38,
-          y1: this.pos.y - 58,
-          x2: this.pos.x + this.dir * width * 1.3,
-          y2: this.pos.y - 58,
-          dir: this.dir,
-          life: 32,
-          maxLife: 32,
-          frame: 0,
-        });
-
-        if (opp && !opp.isKO) {
-          const dx = (opp.pos.x - this.pos.x) * this.dir;
-          if (dx > -60 && dx < width) {
-            opp.takeHit('legospeed_ult1_cannon', this.dir);
-            triggerImpact(opp.pos.x, opp.pos.y - 60, '#F5CD2F', true);
-            spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 60, this.dir, 16, true);
-          }
-        }
-
-        setTimeout(() => {
-          if (this.state === 'legospeed_ult1_cannon') this.state = 'idle';
-        }, 420);
-      }, 300);
-    }
-
-    // Lego Man Speed Ultimate 2 (Key V): Speed-Stud Mirage Blitz
-    executeLegoSpeedUlt2MirageBlitz(opp: Fighter) {
-      this.comboIndex = 0;
-      this.dir = opp.pos.x > this.pos.x ? 1 : -1;
-      this.state = 'legospeed_ult2_mirage';
-      this.animFrame = 0;
-      this.invulnerableTimer = 145;
-      showFloatingText('SPEED-STUD MIRAGE BLITZ!');
-      targetTimeScaleRef.current = 0.28;
-      screenShakeRef.current = 18;
-
-      const { height } = dimensionsRef.current;
+      const { width, height } = dimensionsRef.current;
       const floor = height - 160;
+      const dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      this.dir = dir;
+      this.state = 'legospeed_ult1_rail';
+      this.animFrame = 0;
+      this.invulnerableTimer = 140;
       opp.state = 'stunned';
       opp.vel.x = 0;
       opp.vel.y = 0;
 
-      const steps = [
-        { offsetX: -52, offsetY: 0, label: 'BRICK MIRAGE!', color: '#D01012' },
-        { offsetX: 54, offsetY: 0, label: 'GOLD BOLT!', color: '#F5CD2F' },
-        { offsetX: -44, offsetY: -40, label: 'HYPER STUD CUT!', color: '#38BDF8' },
-      ];
+      const railY = floor - 94;
+      const startX = Math.max(70, Math.min(width - 70, opp.pos.x - dir * 320));
+      const endX = Math.max(70, Math.min(width - 70, opp.pos.x + dir * 240));
+      this.pos.x = startX;
+      this.pos.y = railY + 8;
 
-      steps.forEach((step, idx) => {
+      showFloatingText('HYPER-RAIL BRICK ACCELERATOR!');
+      screenShakeRef.current = 24;
+      targetTimeScaleRef.current = 0.26;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 220);
+
+      legoSpeedVfxRef.current.rails.push({
+        startX,
+        endX,
+        groundY: floor,
+        railY,
+        dir,
+        life: 74,
+        maxLife: 74,
+        frame: 0,
+        trainProgress: 0.04,
+        gateCount: 3,
+      });
+      spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, startX, railY, dir, 12, true);
+
+      // 4 rapid rail-grind gate strikes carrying target onto the monorail track
+      const gateTimes = [140, 290, 440, 590];
+      gateTimes.forEach((ms, idx) => {
         setTimeout(() => {
           if (this.isKO || opp.isKO) return;
-          const prevX = this.pos.x;
-          const prevY = this.pos.y - 55;
-          this.pos.x = opp.pos.x + step.offsetX;
-          this.pos.y = floor + step.offsetY;
-          this.dir = opp.pos.x > this.pos.x ? 1 : -1;
-          this.state = 'legospeed_ult2_mirage';
-          this.animFrame = 0;
-
-          legoSpeedVfxRef.current.mirages.push({
-            x1: prevX,
-            y1: prevY,
-            x2: this.pos.x,
-            y2: this.pos.y - 55,
-            life: 24,
-            maxLife: 24,
-            color: step.color,
-            width: 12,
-          });
-          opp.takeHit('legospeed_ult2_slash', this.dir);
-          showFloatingText(step.label);
-          screenShakeRef.current = 24;
-          triggerImpact(opp.pos.x, opp.pos.y - 60, step.color, true);
-          spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 58, this.dir, 8, false);
-        }, 170 + idx * 200);
+          const t = (idx + 1) / (gateTimes.length + 1);
+          const gx = startX + (endX - startX) * t;
+          this.pos.x = gx;
+          this.pos.y = railY + 6;
+          this.state = 'legospeed_ult1_rail';
+          opp.pos.x = Math.max(75, Math.min(width - 75, gx + dir * 48));
+          opp.pos.y = railY + 12;
+          opp.takeHit('legospeed_ult1_tick', dir);
+          showFloatingText(idx === 2 ? 'BOOST GATE MAX!' : `BOOST GATE ${idx + 1}!`);
+          triggerImpact(opp.pos.x, opp.pos.y - 54, idx % 2 === 0 ? '#38BDF8' : '#F5CD2F', false);
+          spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 48, dir, 7, false);
+          screenShakeRef.current = 18;
+        }, ms);
       });
 
+      // Turbo LEGO Speed-Locomotive Detonation at track apex!
       setTimeout(() => {
         if (this.isKO) return;
-        this.pos.x = opp.pos.x;
-        this.pos.y = height - 410;
-        this.state = 'uppercut';
+        this.pos.x = Math.max(85, Math.min(width - 85, opp.pos.x - dir * 56));
+        this.pos.y = floor;
+        this.state = 'legospeed_ult1_rail';
         this.animFrame = 0;
-        showFloatingText('TURBO BRICK APEX!');
+        legoSpeedVfxRef.current.impacts.push({
+          x: opp.pos.x,
+          y: opp.pos.y - 58,
+          dir,
+          life: 28,
+          maxLife: 28,
+          radius: 175,
+          color: '#38BDF8',
+        });
+        if (!opp.isKO) {
+          opp.takeHit('legospeed_ult1_rail_finish', dir);
+        }
+        spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 56, dir, 22, true);
+        screenShakeRef.current = 64;
+        targetTimeScaleRef.current = 0.06;
+        setTimeout(() => (targetTimeScaleRef.current = 1.0), 340);
+        setTimeout(() => {
+          if (this.state === 'legospeed_ult1_rail') this.state = 'idle';
+        }, 380);
+      }, 780);
+    }
+
+    // Lego Man Speed Ultimate 2 (Key V): Stud-Builder Clone Dome (6 Clones + Geodesic Cage)
+    executeLegoSpeedUlt2CloneDome(opp: Fighter) {
+      this.comboIndex = 0;
+      const { width, height } = dimensionsRef.current;
+      const floor = height - 160;
+      const centerX = Math.max(180, Math.min(width - 180, opp.pos.x));
+      this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      this.state = 'legospeed_ult2_dome';
+      this.animFrame = 0;
+      this.invulnerableTimer = 175;
+      opp.pos.x = centerX;
+      opp.pos.y = floor;
+      opp.state = 'stunned';
+      opp.vel.x = 0;
+      opp.vel.y = 0;
+
+      showFloatingText('STUD-BUILDER CLONE DOME!');
+      screenShakeRef.current = 22;
+      targetTimeScaleRef.current = 0.25;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 210);
+
+      legoSpeedVfxRef.current.domes.push({
+        centerX,
+        groundY: floor,
+        radius: 148,
+        life: 86,
+        maxLife: 86,
+        frame: 0,
+        activeCloneIdx: 0,
+        imploding: false,
+      });
+
+      const cloneColors = ['#D01012', '#F5CD2F', '#38BDF8', '#16A34A', '#F97316'];
+      const cloneAngles = [-2.55, -2.0, -1.57, -1.14, -0.58];
+      cloneAngles.forEach((ang, idx) => {
+        setTimeout(() => {
+          if (this.isKO || opp.isKO) return;
+          const dome = legoSpeedVfxRef.current.domes[0];
+          if (dome) dome.activeCloneIdx = idx;
+          const sx = centerX + Math.cos(ang) * 124;
+          const sy = floor + Math.sin(ang) * 124;
+          this.pos.x = Math.max(70, Math.min(width - 70, sx));
+          this.pos.y = Math.min(floor, sy + 44);
+          this.dir = centerX >= this.pos.x ? 1 : -1;
+          this.state = 'legospeed_ult2_dome';
+          legoSpeedVfxRef.current.slashes.push({
+            x: opp.pos.x,
+            y: opp.pos.y - 58,
+            dir: this.dir,
+            radius: 66 + idx * 6,
+            startAngle: ang - 0.65,
+            endAngle: ang + 0.85,
+            life: 16,
+            maxLife: 16,
+            color: cloneColors[idx],
+            secondaryColor: '#ffffff',
+            lineWidth: 10,
+            withStuds: true,
+          });
+          opp.takeHit('legospeed_ult2_clone_hit', this.dir);
+          showFloatingText(`BUILDER CLONE #${idx + 1}!`);
+          spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 58, this.dir, 7, false);
+          screenShakeRef.current = 20;
+        }, 160 + idx * 145);
+      });
+
+      // Prismatic Dome Implosion Nova!
+      setTimeout(() => {
+        if (this.isKO) return;
+        const dome = legoSpeedVfxRef.current.domes[0];
+        if (dome) {
+          dome.imploding = true;
+          dome.activeCloneIdx = 5;
+        }
+        this.pos.x = Math.max(85, Math.min(width - 85, centerX - this.dir * 60));
+        this.pos.y = floor;
+        this.state = 'legospeed_ult2_dome';
+        this.animFrame = 0;
+
+        legoSpeedVfxRef.current.impacts.push(
+          {
+            x: centerX,
+            y: floor - 62,
+            dir: this.dir,
+            life: 30,
+            maxLife: 30,
+            radius: 195,
+            color: '#F5CD2F',
+          },
+          {
+            x: centerX,
+            y: floor - 62,
+            dir: this.dir,
+            life: 24,
+            maxLife: 24,
+            radius: 145,
+            color: '#38BDF8',
+          }
+        );
+        if (!opp.isKO) {
+          opp.takeHit('legospeed_ult2_dome_burst', this.dir);
+        }
+        spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, centerX, floor - 56, this.dir, 26, true);
+        screenShakeRef.current = 68;
+        targetTimeScaleRef.current = 0.05;
+        setTimeout(() => (targetTimeScaleRef.current = 1.0), 360);
+        setTimeout(() => {
+          if (this.state === 'legospeed_ult2_dome') this.state = 'idle';
+        }, 420);
+      }, 960);
+    }
+
+    // Lego Man Speed Ultimate 3 (Key B): Chrono-Brick Mech Overdrive
+    executeLegoSpeedUlt3MechOverdrive(opp: Fighter) {
+      this.comboIndex = 0;
+      const { width, height } = dimensionsRef.current;
+      const floor = height - 160;
+      const dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      this.dir = dir;
+      this.pos.x = Math.max(85, Math.min(width - 85, opp.pos.x - dir * 82));
+      this.pos.y = floor;
+      this.state = 'legospeed_ult3_mech';
+      this.animFrame = 0;
+      this.invulnerableTimer = 185;
+      opp.state = 'stunned';
+      opp.vel.x = 0;
+      opp.vel.y = 0;
+
+      showFloatingText('CHRONO-BRICK MECH OVERDRIVE!');
+      screenShakeRef.current = 26;
+      targetTimeScaleRef.current = 0.24;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 220);
+      spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, this.pos.x, this.pos.y - 68, dir, 14, true);
+
+      // 5 Mach-Piston Drill Punches in Exosuit Armor
+      const drillBeats = [150, 290, 430, 570, 710];
+      drillBeats.forEach((ms, idx) => {
+        setTimeout(() => {
+          if (this.isKO || opp.isKO) return;
+          this.pos.x = Math.max(85, Math.min(width - 85, opp.pos.x - dir * 74));
+          this.pos.y = floor;
+          this.state = 'legospeed_ult3_mech';
+          legoSpeedVfxRef.current.mechBursts.push({
+            x: this.pos.x + dir * 32,
+            y: this.pos.y - 62,
+            dir,
+            life: 16,
+            maxLife: 16,
+            frame: 0,
+            kind: 'drill',
+            radius: 75,
+          });
+          opp.takeHit('legospeed_ult3_piston', dir);
+          showFloatingText(idx === 4 ? 'PISTON OVERCLOCK x5!' : `MECH DRILL ${idx + 1}!`);
+          spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 58, dir, 7, false);
+          screenShakeRef.current = 20;
+        }, ms);
+      });
+
+      // Thruster-Boosted Orbital Pile-Driver Slam!
+      setTimeout(() => {
+        if (this.isKO) return;
+        this.pos.y = floor - 140;
+        this.state = 'legospeed_ult3_mech';
+        showFloatingText('THRUSTER PILE-DRIVER!');
 
         setTimeout(() => {
           if (this.isKO) return;
           this.pos.y = floor;
-          this.state = 'legospeed_ult2_mirage';
+          this.state = 'legospeed_ult3_mech';
           this.animFrame = 0;
-
+          legoSpeedVfxRef.current.mechBursts.push({
+            x: opp.pos.x,
+            y: floor - 16,
+            dir,
+            life: 32,
+            maxLife: 32,
+            frame: 0,
+            kind: 'piston_slam',
+            radius: 210,
+          });
           legoSpeedVfxRef.current.impacts.push({
             x: opp.pos.x,
-            y: floor - 28,
-            dir: this.dir,
-            life: 26,
-            maxLife: 26,
-            radius: 165,
-            color: '#F5CD2F',
+            y: floor - 40,
+            dir,
+            life: 28,
+            maxLife: 28,
+            radius: 190,
+            color: '#D01012',
           });
           if (!opp.isKO) {
-            opp.takeHit('legospeed_ult2_crater', this.dir);
+            opp.takeHit('legospeed_ult3_mech_slam', dir);
           }
-          spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, floor - 32, this.dir, 20, true);
-          screenShakeRef.current = 66;
+          spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, floor - 34, dir, 24, true);
+          screenShakeRef.current = 72;
           targetTimeScaleRef.current = 0.05;
           setTimeout(() => (targetTimeScaleRef.current = 1.0), 380);
-
           setTimeout(() => {
-            if (this.state === 'legospeed_ult2_mirage' || this.state === 'uppercut') this.state = 'idle';
-          }, 380);
-        }, 260);
-      }, 820);
+            if (this.state === 'legospeed_ult3_mech') this.state = 'idle';
+          }, 420);
+        }, 180);
+      }, 880);
     }
 
-    // Lego Man Speed Ultimate 3 (Key B): Speedforce Brick Tornado
-    executeLegoSpeedUlt3BrickTornado(opp: Fighter) {
+    // Lego Man Speed Ultimate 4 (Key N): Omega Stud Singularity Monolith
+    executeLegoSpeedUlt4OmegaMonolith(opp: Fighter) {
       this.comboIndex = 0;
-      this.dir = opp.pos.x > this.pos.x ? 1 : -1;
-      this.state = 'legospeed_ult3_vortex';
-      this.animFrame = 0;
-      this.invulnerableTimer = 185;
-      showFloatingText('SPEEDFORCE BRICK TORNADO!');
-      targetTimeScaleRef.current = 0.24;
-      screenShakeRef.current = 24;
-      setTimeout(() => (targetTimeScaleRef.current = 1.0), 200);
-
       const { width, height } = dimensionsRef.current;
       const floor = height - 160;
+      const centerX = Math.max(150, Math.min(width - 150, opp.pos.x));
+      const launchDir = opp.pos.x >= width / 2 ? -1 : 1;
+      this.dir = launchDir;
+      this.pos.x = Math.max(85, Math.min(width - 85, centerX - launchDir * 96));
+      this.pos.y = floor;
+      this.state = 'legospeed_ult4_monolith';
+      this.animFrame = 0;
+      this.invulnerableTimer = 210;
+      opp.pos.x = centerX;
+      opp.pos.y = floor;
       opp.state = 'stunned';
       opp.vel.x = 0;
       opp.vel.y = 0;
 
-      legoSpeedVfxRef.current.vortices.push({
-        centerX: opp.pos.x,
+      showFloatingText('OMEGA STUD SINGULARITY!');
+      screenShakeRef.current = 28;
+      targetTimeScaleRef.current = 0.22;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 250);
+
+      const startSkyY = Math.max(115, floor - 360);
+      legoSpeedVfxRef.current.monoliths.push({
+        centerX,
         groundY: floor,
-        life: 72,
-        maxLife: 72,
-        phase: 'vortex',
+        monolithY: startSkyY,
+        targetY: floor - 44,
+        life: 96,
+        maxLife: 96,
+        frame: 0,
+        phase: 'orbit',
         spinAngle: 0,
-        radius: 96,
-        height: 235,
       });
 
-      let orbitTick = 0;
-      const vortexInterval = setInterval(() => {
-        if (this.isKO || opp.isKO || legoSpeedVfxRef.current.vortices.length === 0) {
-          clearInterval(vortexInterval);
-          return;
-        }
-        orbitTick++;
-        const side = orbitTick % 2 === 0 ? 1 : -1;
-        this.pos.x = Math.max(95, Math.min(width - 95, opp.pos.x + side * 78));
-        this.pos.y = floor;
-        this.dir = -side;
-        this.state = 'legospeed_ult3_vortex';
-        opp.takeHit('legospeed_ult3_tick', this.dir);
-        triggerImpact(opp.pos.x, opp.pos.y - 60, orbitTick % 2 === 0 ? '#F5CD2F' : '#D01012', false);
-        spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 54, this.dir, 6, false);
-        screenShakeRef.current = 16;
-      }, 200);
+      // 4 Orbital Brick Halo Ticks pulling debris into the sky
+      const haloTicks = [160, 320, 480, 640];
+      haloTicks.forEach((ms, idx) => {
+        setTimeout(() => {
+          if (this.isKO || opp.isKO) return;
+          this.pos.y = floor - 40 - idx * 36;
+          this.state = 'legospeed_ult4_monolith';
+          opp.takeHit('legospeed_ult4_ring_tick', launchDir);
+          showFloatingText(idx === 3 ? 'MONOLITH CONVERGENCE!' : `ORBITAL RING ${idx + 1}!`);
+          spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, centerX, floor - 64, launchDir, 8, false);
+          screenShakeRef.current = 18;
+        }, ms);
+      });
 
+      // Monolith Plunges Downward!
       setTimeout(() => {
-        clearInterval(vortexInterval);
-        legoSpeedVfxRef.current.vortices.length = 0;
         if (this.isKO) return;
-        this.pos.x = Math.max(95, Math.min(width - 95, opp.pos.x - this.dir * 62));
-        this.pos.y = floor;
-        this.state = 'legospeed_ult3_vortex';
-        this.animFrame = 0;
-
-        legoSpeedVfxRef.current.impacts.push({
-          x: opp.pos.x,
-          y: opp.pos.y - 56,
-          dir: this.dir,
-          life: 28,
-          maxLife: 28,
-          radius: 175,
-          color: '#D01012',
-        });
-        if (!opp.isKO) {
-          opp.takeHit('legospeed_ult3_finish', this.dir);
-        }
-        spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 54, this.dir, 18, true);
-        screenShakeRef.current = 58;
-        targetTimeScaleRef.current = 0.06;
-        setTimeout(() => (targetTimeScaleRef.current = 1.0), 340);
+        const mono = legoSpeedVfxRef.current.monoliths[0];
+        if (mono) mono.phase = 'drop';
+        this.pos.x = Math.max(85, Math.min(width - 85, centerX - launchDir * 110));
+        this.pos.y = floor - 160;
+        showFloatingText('MASTER-BUILDER MONOLITH DROP!');
 
         setTimeout(() => {
-          if (this.state === 'legospeed_ult3_vortex') this.state = 'idle';
-        }, 400);
-      }, 1050);
-    }
-
-    // Lego Man Speed Ultimate 4 (Key N): Infinite Master-Build Punch
-    executeLegoSpeedUlt4InfinitePunch(opp: Fighter) {
-      this.comboIndex = 0;
-      const { width, height } = dimensionsRef.current;
-      const floor = height - 160;
-      const launchDir = opp.pos.x >= width / 2 ? 1 : -1;
-      this.dir = launchDir;
-      this.pos.x = Math.max(95, Math.min(width - 95, opp.pos.x - launchDir * 340));
-      this.pos.y = floor;
-      this.state = 'legospeed_ult4_infinite';
-      this.animFrame = 0;
-      this.invulnerableTimer = 120;
-      opp.state = 'stunned';
-      opp.vel.x = 0;
-      opp.vel.y = 0;
-      showFloatingText('INFINITE MASTER-BUILD WINDUP!');
-      screenShakeRef.current = 20;
-
-      setTimeout(() => {
-        if (this.isKO) return;
-        const startX = this.pos.x;
-        const strikeX = Math.max(95, Math.min(width - 95, opp.pos.x - launchDir * 50));
-        this.pos.x = strikeX;
-        this.pos.y = floor;
-        this.state = 'legospeed_ult4_infinite';
-        this.animFrame = 0;
-
-        legoSpeedVfxRef.current.mirages.push(
-          {
-            x1: startX,
-            y1: floor - 55,
-            x2: strikeX,
-            y2: floor - 55,
-            life: 32,
-            maxLife: 32,
-            color: '#D01012',
-            width: 24,
-          },
-          {
-            x1: startX,
-            y1: floor - 55,
-            x2: strikeX,
-            y2: floor - 55,
-            life: 32,
-            maxLife: 32,
-            color: '#F5CD2F',
-            width: 11,
+          if (this.isKO) return;
+          const m = legoSpeedVfxRef.current.monoliths[0];
+          if (m) {
+            m.phase = 'detonate';
+            m.monolithY = floor - 36;
           }
-        );
-        legoSpeedVfxRef.current.impacts.push({
-          x: opp.pos.x,
-          y: opp.pos.y - 60,
-          dir: launchDir,
-          life: 30,
-          maxLife: 30,
-          radius: 195,
-          color: '#F5CD2F',
-        });
+          this.pos.y = floor;
+          this.state = 'legospeed_ult4_monolith';
+          this.animFrame = 0;
 
-        if (!opp.isKO) {
-          opp.takeHit('legospeed_ult4_punch', launchDir);
-        }
-        spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, opp.pos.x, opp.pos.y - 60, launchDir, 24, true);
-        triggerImpact(opp.pos.x, opp.pos.y - 60, '#ffffff', true);
-        screenShakeRef.current = 80;
-        targetTimeScaleRef.current = 0.04;
-        setTimeout(() => (targetTimeScaleRef.current = 1.0), 440);
+          legoSpeedVfxRef.current.impacts.push(
+            {
+              x: centerX,
+              y: floor - 48,
+              dir: launchDir,
+              life: 34,
+              maxLife: 34,
+              radius: 230,
+              color: '#F5CD2F',
+            },
+            {
+              x: centerX,
+              y: floor - 48,
+              dir: launchDir,
+              life: 28,
+              maxLife: 28,
+              radius: 175,
+              color: '#D01012',
+            }
+          );
 
-        setTimeout(() => {
-          if (this.state === 'legospeed_ult4_infinite') this.state = 'idle';
-        }, 460);
-      }, 390);
+          if (!opp.isKO) {
+            opp.takeHit('legospeed_ult4_monolith_crush', launchDir);
+          }
+          spawnLegoSpeedBrickExplosion(legoSpeedVfxRef.current, centerX, floor - 48, launchDir, 30, true);
+          triggerImpact(centerX, floor - 56, '#ffffff', true);
+          screenShakeRef.current = 84;
+          targetTimeScaleRef.current = 0.04;
+          setTimeout(() => (targetTimeScaleRef.current = 1.0), 460);
+          setTimeout(() => {
+            if (this.state === 'legospeed_ult4_monolith') this.state = 'idle';
+          }, 480);
+        }, 250);
+      }, 820);
     }
 
     // Naruto Special (▼ + UP): Shadow Clone Ambush Trap (5.0s CD, 24 DMG)
@@ -26075,31 +26230,38 @@ export default function App() {
       } else if (
         reactionType === 'legospeed_hit_1' ||
         reactionType === 'legospeed_hit_2' ||
+        reactionType === 'legospeed_hit_3' ||
+        reactionType === 'legospeed_hit_4' ||
+        reactionType === 'legospeed_hit_6' ||
+        reactionType === 'legospeed_hit_7' ||
         reactionType === 'legospeed_far_bolt' ||
-        reactionType === 'legospeed_ult2_slash' ||
-        reactionType === 'legospeed_ult3_tick'
+        reactionType === 'legospeed_ult1_tick' ||
+        reactionType === 'legospeed_ult2_clone_hit' ||
+        reactionType === 'legospeed_ult3_piston' ||
+        reactionType === 'legospeed_ult4_ring_tick'
       ) {
         this.state = 'hit_1';
       } else if (
-        reactionType === 'legospeed_hit_3' ||
-        reactionType === 'legospeed_hit_4'
+        reactionType === 'legospeed_hit_5' ||
+        reactionType === 'legospeed_hit_8' ||
+        reactionType === 'legospeed_hit_9'
       ) {
         this.state = 'hit_2';
       } else if (reactionType === 'legospeed_uppercut') {
         this.state = 'hit_launch';
       } else if (
-        reactionType === 'legospeed_hit_5' ||
-        reactionType === 'legospeed_ult1_cannon' ||
-        reactionType === 'legospeed_ult2_crater' ||
-        reactionType === 'legospeed_ult3_finish' ||
-        reactionType === 'legospeed_ult4_punch'
+        reactionType === 'legospeed_hit_10' ||
+        reactionType === 'legospeed_ult1_rail_finish' ||
+        reactionType === 'legospeed_ult2_dome_burst' ||
+        reactionType === 'legospeed_ult3_mech_slam' ||
+        reactionType === 'legospeed_ult4_monolith_crush'
       ) {
         this.awaitingWallCrater = true;
         this.state = 'hit_launch';
-        if (reactionType === 'legospeed_ult1_cannon') showFloatingText('SPEEDFORCE BRICK CANNON!');
-        else if (reactionType === 'legospeed_ult2_crater') showFloatingText('SPEED-STUD MIRAGE CRATER!');
-        else if (reactionType === 'legospeed_ult3_finish') showFloatingText('BRICK TORNADO FINISHER!');
-        else if (reactionType === 'legospeed_ult4_punch') showFloatingText('INFINITE MASTER-BUILD PUNCH!');
+        if (reactionType === 'legospeed_ult1_rail_finish') showFloatingText('HYPER-RAIL LOCOMOTIVE CRASH!');
+        else if (reactionType === 'legospeed_ult2_dome_burst') showFloatingText('STUD-DOME PRISMATIC NOVA!');
+        else if (reactionType === 'legospeed_ult3_mech_slam') showFloatingText('MECH PILE-DRIVER DETONATION!');
+        else if (reactionType === 'legospeed_ult4_monolith_crush') showFloatingText('OMEGA MONOLITH CATACLYSM!');
       } else if (
         reactionType === 'naruto_taijutsu_1' ||
         reactionType === 'naruto_taijutsu_2' ||
@@ -26740,7 +26902,16 @@ export default function App() {
           this.targetAngles.rArm = [-10, 85];
           this.targetAngles.lLeg = [14, -12];
           this.targetAngles.rLeg = [-14, 12];
-        } else if (this.characterId === 'lightning' || this.characterId === 'lightning2' || this.characterId === 'legomanspeed') {
+        } else if (this.characterId === 'legomanspeed') {
+          // Bespoke C-Claw Kinetic Martial Bounce Stance (distinct from Flash)
+          const bounce = Math.sin(f * 0.16);
+          this.targetAngles.body = 8 + bounce * 2.2;
+          this.targetAngles.head = -2 + breath;
+          this.targetAngles.lArm = [68 + bounce * 4, 58];
+          this.targetAngles.rArm = [-42 - bounce * 4, 72];
+          this.targetAngles.lLeg = [18, -14];
+          this.targetAngles.rLeg = [-18, 14];
+        } else if (this.characterId === 'lightning' || this.characterId === 'lightning2') {
           // Aerodynamic sprinter guard stance
           this.targetAngles.body = this.characterId === 'lightning2' ? 12 + breath * 1.5 : 16 + breath * 1.5;
           this.targetAngles.head = -4 + breath;
@@ -26832,7 +27003,16 @@ export default function App() {
           this.targetAngles.rArm = [Math.sin(cycle + Math.PI) * 60, 55];
           this.targetAngles.lLeg = [Math.sin(cycle) * 52, -25];
           this.targetAngles.rLeg = [Math.sin(cycle + Math.PI) * 52, -25];
-        } else if (this.characterId === 'lightning' || this.characterId === 'lightning2' || this.characterId === 'legomanspeed') {
+        } else if (this.characterId === 'legomanspeed') {
+          // Hyper-agile brick-skate sprint with alternating C-claw pumping
+          const cycle = f * 0.62;
+          this.targetAngles.body = 34;
+          this.targetAngles.head = -12;
+          this.targetAngles.lArm = [Math.sin(cycle) * 85, 65];
+          this.targetAngles.rArm = [Math.sin(cycle + Math.PI) * 85, 65];
+          this.targetAngles.lLeg = [Math.sin(cycle) * 68, -28];
+          this.targetAngles.rLeg = [Math.sin(cycle + Math.PI) * 68, -28];
+        } else if (this.characterId === 'lightning' || this.characterId === 'lightning2') {
           // Extreme aerodynamic Speedforce sprint lean
           const cycle = f * 0.55;
           this.targetAngles.body = 46;
@@ -27099,6 +27279,19 @@ export default function App() {
             this.targetAngles.body = 18;
             this.targetAngles.lArm = [54, 86];
           }
+        } else if (this.characterId === 'legomanspeed') {
+          // Hit 1: Snap-Stud Flick (quick right C-claw whip)
+          if (f < 2) {
+            this.targetAngles.body = -12;
+            this.targetAngles.rArm = [35, 110];
+          } else if (f < 7) {
+            this.targetAngles.body = 32;
+            this.targetAngles.rArm = [-102, 4];
+            this.targetAngles.lArm = [42, 70];
+          } else {
+            this.targetAngles.body = 10;
+            this.targetAngles.rArm = [18, 60];
+          }
         } else {
           if (f < 6) {
             this.targetAngles.body = -15;
@@ -27252,6 +27445,19 @@ export default function App() {
           } else {
             this.targetAngles.body = 18;
             this.targetAngles.rArm = [-22, 94];
+          }
+        } else if (this.characterId === 'legomanspeed') {
+          // Hit 2: Reverse C-Claw Downward Chop (back arm diagonal chop)
+          if (f < 2) {
+            this.targetAngles.body = -22;
+            this.targetAngles.lArm = [-145, 15];
+          } else if (f < 7) {
+            this.targetAngles.body = 42;
+            this.targetAngles.lArm = [-45, 10];
+            this.targetAngles.rArm = [48, 80];
+          } else {
+            this.targetAngles.body = 12;
+            this.targetAngles.lArm = [25, 50];
           }
         } else {
           if (f < 6) {
@@ -27412,6 +27618,20 @@ export default function App() {
           } else {
             this.targetAngles.body = 18;
           }
+        } else if (this.characterId === 'legomanspeed') {
+          // Hit 3: Brick-Skate Low Sweep Kick (drops low sweeping boot forward!)
+          if (f < 3) {
+            this.targetAngles.body = 44;
+            this.targetAngles.rLeg = [42, -35];
+          } else if (f < 9) {
+            this.targetAngles.body = 58;
+            this.targetAngles.rLeg = [-92, 0];
+            this.targetAngles.lLeg = [35, -35];
+            this.targetAngles.rArm = [55, 60];
+            this.targetAngles.lArm = [-75, 25];
+          } else {
+            this.targetAngles.body = 16;
+          }
         } else {
           if (f < 10) {
             this.targetAngles.body = -35;
@@ -27494,6 +27714,18 @@ export default function App() {
           } else {
             this.targetAngles.body = 20;
           }
+        } else if (this.characterId === 'legomanspeed') {
+          // Hit 4: Twin-Stud Piston Elbow Ram
+          if (f < 3) {
+            this.targetAngles.body = -24;
+            this.targetAngles.rArm = [68, 120];
+          } else if (f < 9) {
+            this.targetAngles.body = 46;
+            this.targetAngles.rArm = [-85, 88];
+            this.targetAngles.lArm = [45, 75];
+          } else {
+            this.targetAngles.body = 14;
+          }
         } else if (f < 6) {
           this.targetAngles.body = -35;
           this.targetAngles.rArm = [95, 110];
@@ -27532,6 +27764,19 @@ export default function App() {
             this.targetAngles.rLeg = [34, -24];
           } else {
             this.targetAngles.body = 16;
+          }
+        } else if (this.characterId === 'legomanspeed') {
+          // Hit 5: Axle Wheel Roundhouse Boot Kick!
+          if (f < 3) {
+            this.targetAngles.body = -28;
+            this.targetAngles.rLeg = [55, -20];
+          } else if (f < 10) {
+            this.targetAngles.body = -38;
+            this.targetAngles.rLeg = [-115, 0];
+            this.targetAngles.lArm = [-65, 30];
+            this.targetAngles.rArm = [60, 45];
+          } else {
+            this.targetAngles.body = 12;
           }
         } else if (f < 7) {
           this.targetAngles.body = -40;
@@ -28234,6 +28479,21 @@ export default function App() {
           } else {
             this.targetAngles.body = 8;
           }
+        } else if (this.characterId === 'legomanspeed') {
+          // Hit 6: Baseplate Palm Thrust (twin-palm surge)
+          if (f < 3) {
+            this.targetAngles.body = -20;
+            this.targetAngles.rArm = [55, 105];
+            this.targetAngles.lArm = [55, 105];
+          } else if (f < 10) {
+            this.targetAngles.body = 42;
+            this.targetAngles.rArm = [-96, 6];
+            this.targetAngles.lArm = [-88, 12];
+            this.targetAngles.lLeg = [-36, 30];
+            this.targetAngles.rLeg = [36, -22];
+          } else {
+            this.targetAngles.body = 14;
+          }
         } else if (f < 4) {
           this.targetAngles.body = -32;
           this.targetAngles.head = -10;
@@ -28250,6 +28510,113 @@ export default function App() {
           this.targetAngles.body = 14;
           this.targetAngles.rArm = [-20, 65];
         }
+      } else if (this.state === 'punch_7') {
+        // Hit 7: Micro-Blink Stud Knee Drive
+        if (f < 3) {
+          this.targetAngles.body = -14;
+          this.targetAngles.lArm = [45, 70];
+          this.targetAngles.rArm = [45, 70];
+        } else if (f < 10) {
+          this.targetAngles.body = 24;
+          this.targetAngles.rLeg = [104, -112];
+          this.targetAngles.lLeg = [-22, 18];
+          this.targetAngles.rArm = [-45, 85];
+          this.targetAngles.lArm = [-45, 85];
+        } else {
+          this.targetAngles.body = 12;
+        }
+      } else if (this.state === 'punch_8') {
+        // Hit 8: Brick-Separator Dual C-Claw Scissor Slash
+        if (f < 3) {
+          this.targetAngles.body = -30;
+          this.targetAngles.rArm = [-155, 15];
+          this.targetAngles.lArm = [85, 75];
+        } else if (f < 11) {
+          this.targetAngles.body = 50;
+          this.targetAngles.rArm = [-40, 10];
+          this.targetAngles.lArm = [-125, 10];
+          this.targetAngles.lLeg = [-40, 35];
+          this.targetAngles.rLeg = [40, -24];
+        } else {
+          this.targetAngles.body = 16;
+        }
+      } else if (this.state === 'punch_9') {
+        // Hit 9: Orbital Snap Helix High Kick
+        if (f < 3) {
+          this.targetAngles.body = -34;
+          this.targetAngles.lLeg = [45, -20];
+        } else if (f < 12) {
+          this.targetAngles.body = -46;
+          this.targetAngles.head = -10;
+          this.targetAngles.rLeg = [-132, 0];
+          this.targetAngles.lLeg = [25, -18];
+          this.targetAngles.lArm = [-85, 25];
+          this.targetAngles.rArm = [85, 25];
+        } else {
+          this.targetAngles.body = 12;
+        }
+      } else if (this.state === 'punch_10') {
+        // Hit 10: Master-Clutch Overdrive Detonation Finisher
+        if (f < 5) {
+          this.targetAngles.body = -38;
+          this.targetAngles.head = -16;
+          this.targetAngles.rArm = [118, 92];
+          this.targetAngles.lArm = [-65, 50];
+          this.targetAngles.lLeg = [-36, 36];
+          this.targetAngles.rLeg = [36, -24];
+        } else if (f < 15) {
+          this.targetAngles.body = 64;
+          this.targetAngles.head = 12;
+          this.targetAngles.rArm = [-112, 0];
+          this.targetAngles.lArm = [-98, 6];
+          this.targetAngles.lLeg = [-52, 56];
+          this.targetAngles.rLeg = [52, -34];
+        } else {
+          this.targetAngles.body = 16;
+        }
+      } else if (this.state === 'far_m1_legospeed') {
+        this.targetAngles.body = 36;
+        this.targetAngles.head = -8;
+        this.targetAngles.rArm = [-102, 5];
+        this.targetAngles.lArm = [58, 62];
+        this.targetAngles.lLeg = [-34, 28];
+        this.targetAngles.rLeg = [34, -22];
+      } else if (this.state === 'legospeed_ult1_rail') {
+        // Surfing/Rail-Grind Stance on Elevated LEGO Monorail
+        const balance = Math.sin(f * 0.45) * 8;
+        this.targetAngles.body = 38 + balance * 0.3;
+        this.targetAngles.head = -12;
+        this.targetAngles.rArm = [-112, 8];
+        this.targetAngles.lArm = [72, 22];
+        this.targetAngles.lLeg = [34, -24];
+        this.targetAngles.rLeg = [-38, 28];
+      } else if (this.state === 'legospeed_ult2_dome') {
+        // Master-Builder Dual-Hand Dome Assembly & Warp Slash
+        const cycle = Math.sin(f * 0.65);
+        this.targetAngles.body = 14 + cycle * 24;
+        this.targetAngles.head = -10;
+        this.targetAngles.rArm = [-135 + cycle * 45, 18];
+        this.targetAngles.lArm = [-135 - cycle * 45, 18];
+        this.targetAngles.lLeg = [-30, 26];
+        this.targetAngles.rLeg = [30, -24];
+      } else if (this.state === 'legospeed_ult3_mech') {
+        // Exosuit Mech Overdrive Piston Drill & Pile-Driver
+        const alt = f % 8 < 4;
+        this.targetAngles.body = f > 48 ? 72 : 34;
+        this.targetAngles.head = f > 48 ? 16 : -8;
+        this.targetAngles.rArm = f > 48 ? [-75, -10] : alt ? [-106, 6] : [38, 96];
+        this.targetAngles.lArm = f > 48 ? [-75, -10] : alt ? [38, 96] : [-106, 6];
+        this.targetAngles.lLeg = [-38, 34];
+        this.targetAngles.rLeg = [38, -26];
+      } else if (this.state === 'legospeed_ult4_monolith') {
+        // Omega Stud Singularity Sky-Call & Monolith Crush
+        const drop = f > 44;
+        this.targetAngles.body = drop ? 68 : -28;
+        this.targetAngles.head = drop ? 18 : -32;
+        this.targetAngles.rArm = drop ? [-82, -12] : [-168, 12];
+        this.targetAngles.lArm = drop ? [-82, -12] : [-168, 12];
+        this.targetAngles.lLeg = [-32, 26];
+        this.targetAngles.rLeg = [32, -26];
       } else if (this.state === 'far_m1_white2') {
         this.targetAngles.body = 32;
         this.targetAngles.head = -6;
@@ -34011,9 +34378,11 @@ export default function App() {
         if (
           lsVfx.afterimages.length > 0 ||
           lsVfx.bolts.length > 0 ||
-          lsVfx.cannons.length > 0 ||
-          lsVfx.mirages.length > 0 ||
-          lsVfx.vortices.length > 0 ||
+          lsVfx.slashes.length > 0 ||
+          lsVfx.rails.length > 0 ||
+          lsVfx.domes.length > 0 ||
+          lsVfx.mechBursts.length > 0 ||
+          lsVfx.monoliths.length > 0 ||
           lsVfx.impacts.length > 0 ||
           lsVfx.bricks.length > 0
         ) {
@@ -38944,7 +39313,7 @@ export default function App() {
                 : activeChar.id === 'galaxyman'
                 ? 'SUPERNOVA'
                 : activeChar.id === 'legomanspeed'
-                ? 'VOLT BEAM'
+                ? 'HYPER RAIL'
                 : activeChar.id === 'legoman'
                 ? 'BRICK 5-HIT'
                 : activeChar.id === 'legoman2'
@@ -39044,7 +39413,7 @@ export default function App() {
                 : activeChar.id === 'galaxyman'
                 ? 'BLACK HOLE'
                 : activeChar.id === 'legomanspeed'
-                ? 'MIRAGE BLZ'
+                ? 'STUD DOME'
                 : activeChar.id === 'legoman'
                 ? 'HEAVY BEAT'
                 : activeChar.id === 'legoman2'
@@ -39151,7 +39520,7 @@ export default function App() {
                   : activeChar.id === 'galaxyman'
                   ? 'METEORS'
                   : activeChar.id === 'legomanspeed'
-                  ? 'BRICK VRTX'
+                  ? 'BRICK MECH'
                   : activeChar.id === 'legoman'
                   ? 'LEGO HAMMER'
                   : activeChar.id === 'legoman2'
@@ -39232,7 +39601,7 @@ export default function App() {
               >
                 {activeCustomBuild
                   ? (activeChar.ultimates.ult4?.name || 'ULT 4').slice(0, 10).toUpperCase()
-                  : activeChar.id === 'narutokurama' ? 'COLOS [N]' : activeChar.id === 'narutorage1' ? 'RAMPAGE' : activeChar.id === 'naruto' ? 'KURAMA' : activeChar.id === 'beachdude' ? 'METEOR [N]' : activeChar.id === 'warrior' ? 'SKY SLAM' : activeChar.id === 'aimbot' ? '32-ORBIT' : activeChar.id === 'galaxyman' ? 'ASTRAL' : activeChar.id === 'legomanspeed' ? 'INF BUILD' : activeChar.id === 'legoman' ? 'WEAPON SYS' : activeChar.id === 'legoman2' ? 'SPDR-VERSE' : activeChar.id === 'legoman3' ? 'MEGA TRAIN' : activeChar.id === 'gangster' ? 'VAN SWARM' : activeChar.id === 'monkeyking2' ? 'NIRVANA' : activeChar.id === 'monkeyking' ? '72 CLONES' : activeChar.id === 'gungirl' ? 'GUNSHIP' : activeChar.id === 'tentacle2' ? 'ORBIT DRP' : activeChar.id === 'tentacle' ? 'ABYSS CAGE' : activeChar.id === 'mecca' ? 'OMEGA VRTX' : activeChar.id === 'crag' ? 'METEOR' : 'SYMBIOTE'}
+                  : activeChar.id === 'narutokurama' ? 'COLOS [N]' : activeChar.id === 'narutorage1' ? 'RAMPAGE' : activeChar.id === 'naruto' ? 'KURAMA' : activeChar.id === 'beachdude' ? 'METEOR [N]' : activeChar.id === 'warrior' ? 'SKY SLAM' : activeChar.id === 'aimbot' ? '32-ORBIT' : activeChar.id === 'galaxyman' ? 'ASTRAL' : activeChar.id === 'legomanspeed' ? 'MONOLITH' : activeChar.id === 'legoman' ? 'WEAPON SYS' : activeChar.id === 'legoman2' ? 'SPDR-VERSE' : activeChar.id === 'legoman3' ? 'MEGA TRAIN' : activeChar.id === 'gangster' ? 'VAN SWARM' : activeChar.id === 'monkeyking2' ? 'NIRVANA' : activeChar.id === 'monkeyking' ? '72 CLONES' : activeChar.id === 'gungirl' ? 'GUNSHIP' : activeChar.id === 'tentacle2' ? 'ORBIT DRP' : activeChar.id === 'tentacle' ? 'ABYSS CAGE' : activeChar.id === 'mecca' ? 'OMEGA VRTX' : activeChar.id === 'crag' ? 'METEOR' : 'SYMBIOTE'}
               </button>
               );
             })()}

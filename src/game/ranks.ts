@@ -549,7 +549,7 @@ export const OPPONENT_CHARACTERS: CharacterArchetype[] = [
   { id: 'narutorage1', name: 'Naruto Rage One', color: '#ef4444', specialty: '1400 HP · All-Fours Beast Crawl · Chakra Arm & Ninja Storm Ults', title: 'One-Tailed Kyuubi Cloak · Feral Ninja Storm' },
   { id: 'narutokurama', name: 'Naruto Kurama Mode', color: '#facc15', specialty: '1550 HP · Evolving Kurama Avatar · 8 Cinematic Ultimates', title: 'Nine-Tails Chakra Sovereign · 8 Evolving Ultimates' },
   { id: 'beachdude', name: 'Beach Dude', color: '#06b6d4', specialty: '1280 HP · Barrel Wave Surf, Tropical Cyclone & Solar Meteor', title: 'Summer Wind Chapter 1 · Pro Surfer' },
-  { id: 'legomanspeed', name: 'Lego Man Speed', color: '#D01012', specialty: '1320 HP · Scarlet Speedforce LEGO Minifigure & Brick Tornado', title: 'LEGO Universe S2 · Scarlet Speedforce Builder' },
+  { id: 'legomanspeed', name: 'Lego Man Speed', color: '#D01012', specialty: '1320 HP · 10-Hit Speed-Brick Symphony, Hyper-Rail & Mech Overdrive', title: 'LEGO Universe S2 · 10-Hit Speed-Brick Master' },
 ];
 
 export const NEWER_BOT_CHARACTER_IDS = [
@@ -723,6 +723,9 @@ export function pickBotCharacterIdForDifficulty(
 }
 
 export function getCharacterMaxComboHits(characterId: string): number {
+  if (characterId === 'legomanspeed') {
+    return 10;
+  }
   if (
     characterId === 'white2' ||
     characterId === 'spiderman' ||
@@ -750,7 +753,6 @@ export function getCharacterMaxComboHits(characterId: string): number {
     characterId === 'nova' ||
     characterId === 'waterboy' ||
     characterId === 'beachdude' ||
-    characterId === 'legomanspeed' ||
     characterId === 'naruto' ||
     characterId === 'narutorage1' ||
     characterId === 'gangster'
